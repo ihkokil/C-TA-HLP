@@ -492,7 +492,7 @@ def main():
                     base_seed = config.seed + hash(topo_name) % 10000
                     graph, _ = load_topology_with_traffic(topo_name, seed=base_seed)
                     srlgs_topo, probs_topo = generate_synthetic_srlgs(
-                        graph, num_srlgs=5, max_srlg_size=3, seed=config.seed
+                        graph, seed=config.seed
                     )
                     all_srlgs[topo_name] = srlgs_topo
                     all_srlg_probs[topo_name] = probs_topo

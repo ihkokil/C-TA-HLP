@@ -5,7 +5,7 @@ This module extends the SLF evaluator with:
 2. Independent Bernoulli Failures (IBF) model
 3. Congestion penalty Φ(e) derived from fluid traffic model
 4. Iterative greedy algorithm for capacitated submodular problem
-5. MIP formulation for capacitated problem
+5. MIP formulation for capacitated problem WITH PER-SCENARIO CAPACITY CONSTRAINTS
 
 Key differences from SLF:
 - Multiple links can fail simultaneously (SRLG or IBF)
@@ -18,11 +18,20 @@ Key differences from SLF:
 Failure Models:
 - SRLG: Conduits fail with probability q_j; all links in R_j fail together
 - IBF: Each link fails independently with probability p_e (Bernoulli)
+
+CORRECT MIP FOR SRLG:
+  Maximize Σ w_τ x_τ
+  s.t. Σ x_τ ≤ B
+       For each SRLG scenario j and each link k:
+         L_0(k) + Σ_{τ: failed_srlg(τ)=j} shift_τ(k) * x_τ ≤ C_k
+  When SRLG j fails, ALL tunnels with failed_srlg=j are active with FULL shifted load.
+  No probability weighting in capacity constraints - probability only in objective.
 """
 
 from __future__ import annotations
 
 import itertools
+import json
 import random
 import time
 from dataclasses import dataclass, field
@@ -61,7 +70,6 @@ from .evaluator import (
     select_cta_hlp,
     select_optimal_ilp,
     check_tunnel_feasibility,
-    normalize_edge,
 )
 
 log = get_logger("evaluator_srlg")
@@ -73,14 +81,14 @@ log = get_logger("evaluator_srlg")
 
 def generate_synthetic_srlgs(
     graph: nx.Graph,
-    num_srlgs: int = 5,
-    max_srlg_size: int = 3,
+    num_srlgs: int = None,
+    max_srlg_size: int = None,
     seed: int = 42,
 ) -> Tuple[List[Set[Tuple[int, int]]], List[float]]:
     """Generate synthetic SRLGs based on geographical clustering.
     
-    For testing purposes, we group edges that are geographically close
-    (share nodes) into SRLGs.
+    Creates SRLGs that are large enough to produce meaningful capacity coupling.
+    Default: ~1 SRLG per 5 edges, max size ~1/3 of edges.
     """
     rng = random.Random(seed)
     np_rng = np.random.default_rng(seed)
@@ -90,6 +98,12 @@ def generate_synthetic_srlgs(
     
     if n_edges == 0:
         return [], []
+    
+    # Default parameters: scale with topology size
+    if num_srlgs is None:
+        num_srlgs = max(5, n_edges // 5)  # ~1 SRLG per 5 edges
+    if max_srlg_size is None:
+        max_srlg_size = max(3, n_edges // 3)  # up to 1/3 of edges
     
     # Build adjacency of edges (share a node)
     edge_adj = {i: set() for i in range(n_edges)}
@@ -126,8 +140,12 @@ def generate_synthetic_srlgs(
         srlg_edges = {normalize_edge(*edges[i]) for i in srlg}
         srlgs.append(srlg_edges)
     
-    # Assign probabilities (uniform for simplicity)
-    probs = [0.01] * len(srlgs)
+    # Assign probabilities (higher for larger SRLGs, simulating more critical conduits)
+    probs = [0.01 * (1 + len(s) / max_srlg_size) for s in srlgs]
+    # Normalize so total failure probability is reasonable
+    total_q = sum(probs)
+    if total_q > 0.1:
+        probs = [p * 0.1 / total_q for p in probs]
     
     return srlgs, probs
 
@@ -589,20 +607,27 @@ def select_cta_hlp_srlg(
 
 
 # =============================================================================
-# SRLG/IBF MIP FORMULATION
+# SRLG/IBF MIP FORMULATION (PER-SCENARIO CAPACITY CONSTRAINTS)
 # =============================================================================
 
 def select_optimal_ilp_srlg(
     topology: SRLGTopologyData,
     budget: int,
 ) -> Set[Tuple[int, int]]:
-    """MIP for SRLG/IBF model with expected capacity constraints.
+    """MIP for SRLG/IBF model with PER-SCENARIO capacity constraints.
     
-    Maximize Σ w_τ x_τ
-    s.t. Σ x_τ ≤ B
-         L_0(k) + Σ q_τ shift_τ(k) x_τ ≤ C_k  ∀k
+    For SRLG model:
+      Maximize Σ w_τ x_τ
+      s.t. Σ x_τ ≤ B
+           For each SRLG scenario j and each link k:
+             L_0(k) + Σ_{τ: failed_srlg(τ)=j} shift_τ(k) * x_τ ≤ C_k
     
-    This is a 0-1 Multidimensional Knapsack Problem (NP-hard).
+    When SRLG j fails, ALL tunnels with failed_srlg=j are active simultaneously
+    with FULL shifted load (not probability-weighted).
+    
+    For IBF model: exact per-scenario constraints are exponential (2^|E| scenarios).
+    We use expected-load approximation as a relaxation:
+      L_0(k) + Σ q_τ shift_τ(k) x_τ ≤ C_k
     """
     try:
         from scipy.optimize import milp, LinearConstraint, Bounds
@@ -625,30 +650,73 @@ def select_optimal_ilp_srlg(
     A_budget = np.ones((1, n_k))
     rhs_budget = np.array([target_budget])
     
-    # Capacity constraints: L_0(k) + Σ q_τ shift_τ(k) x_τ ≤ C_k
     edges_list = list(topology.capacities.keys())
     n_e = len(edges_list)
     
-    A_cap = np.zeros((n_e, n_k))
-    rhs_cap = np.zeros(n_e)
-    
-    for j, k_edge in enumerate(edges_list):
-        cap = topology.capacities[k_edge]
-        base = topology.baseline_loads.get(k_edge, 0.0)
-        rhs_cap[j] = max(0.0, cap - base)
+    if topology.failure_model == "SRLG":
+        # PER-SCENARIO capacity constraints for SRLG
+        # One constraint per (SRLG scenario, link) pair
+        srlg_indices = sorted(set(t.failed_srlg for t in feasible_tunnels if t.failed_srlg is not None))
         
-        for i, tunnel in enumerate(feasible_tunnels):
-            if k_edge in tunnel.detour_shifts:
-                A_cap[j, i] = tunnel.srlg_prob * tunnel.detour_shifts[k_edge]
-    
-    if n_e > 0:
-        A = np.vstack([A_budget, A_cap])
-        lb = np.zeros(1 + n_e)
-        ub = np.concatenate([rhs_budget, rhs_cap])
+        # Build constraint matrix: rows = (srlg_j, link_k), cols = tunnels
+        constraint_rows = []
+        constraint_rhs = []
+        
+        for srlg_idx in srlg_indices:
+            # Tunnels belonging to this SRLG
+            tunnels_in_srlg = [i for i, t in enumerate(feasible_tunnels) if t.failed_srlg == srlg_idx]
+            if not tunnels_in_srlg:
+                continue
+            
+            for k_idx, k_edge in enumerate(edges_list):
+                cap = topology.capacities[k_edge]
+                base = topology.baseline_loads.get(k_edge, 0.0)
+                rhs = max(0.0, cap - base)
+                
+                row = np.zeros(n_k)
+                for i in tunnels_in_srlg:
+                    tunnel = feasible_tunnels[i]
+                    if k_edge in tunnel.detour_shifts:
+                        row[i] = tunnel.detour_shifts[k_edge]  # FULL shift, not probability-weighted
+                
+                if np.any(row > 0):
+                    constraint_rows.append(row)
+                    constraint_rhs.append(rhs)
+        
+        if constraint_rows:
+            A_cap = np.array(constraint_rows)
+            rhs_cap = np.array(constraint_rhs)
+            
+            A = np.vstack([A_budget, A_cap])
+            lb = np.zeros(1 + len(constraint_rows))
+            ub = np.concatenate([rhs_budget, rhs_cap])
+        else:
+            A = A_budget
+            lb = np.zeros(1)
+            ub = rhs_budget
+            
     else:
-        A = A_budget
-        lb = np.zeros(1)
-        ub = rhs_budget
+        # IBF: use expected-load approximation (exact per-scenario is exponential)
+        A_cap = np.zeros((n_e, n_k))
+        rhs_cap = np.zeros(n_e)
+        
+        for j, k_edge in enumerate(edges_list):
+            cap = topology.capacities[k_edge]
+            base = topology.baseline_loads.get(k_edge, 0.0)
+            rhs_cap[j] = max(0.0, cap - base)
+            
+            for i, tunnel in enumerate(feasible_tunnels):
+                if k_edge in tunnel.detour_shifts:
+                    A_cap[j, i] = tunnel.srlg_prob * tunnel.detour_shifts[k_edge]
+        
+        if n_e > 0:
+            A = np.vstack([A_budget, A_cap])
+            lb = np.zeros(1 + n_e)
+            ub = np.concatenate([rhs_budget, rhs_cap])
+        else:
+            A = A_budget
+            lb = np.zeros(1)
+            ub = rhs_budget
     
     res = milp(
         c=-gains,
@@ -986,7 +1054,9 @@ def build_srlg_topology_data(
     else:
         raise ValueError(f"Unknown failure model: {failure_model}")
     
-    # Check feasibility (same as SLF for now)
+    # Check per-scenario feasibility for SRLG
+    # A tunnel is feasible if, when its SRLG fails, ALL selected tunnels for that SRLG fit
+    # For now, use single-tunnel feasibility (will be refined by MIP)
     for tunnel in candidate_tunnels:
         tunnel.feasible = check_tunnel_feasibility(tunnel, graph, baseline_loads)
     
@@ -1025,10 +1095,6 @@ def build_srlg_topology_data(
 
 # =============================================================================
 # BASELINE SELECTORS FOR SRLG/IBF
-# =============================================================================
-
-# =============================================================================
-# SRLG/IBF BASELINE SELECTORS
 # =============================================================================
 
 def select_hlp_2020_srlg(
@@ -1078,121 +1144,7 @@ def select_max_traffic_srlg(
     return set(kl for _, kl in tunnels_with_gain[:budget])
 
 
-def select_cta_hlp_srlg(
-    topology: SRLGTopologyData, 
-    budget: int,
-    iterative: bool = True,
-) -> Set[Tuple[int, int]]:
-    """C-TA-HLP for SRLG/IBF model with congestion penalty."""
-    feasible = [t for t in topology.srlg_candidate_tunnels if t.feasible]
-    
-    if not iterative:
-        tunnels_with_gain = []
-        for t in feasible:
-            gain, _ = compute_marginal_gain_with_penalty(t, topology, {}, {})
-            tunnels_with_gain.append((gain, t.key_link))
-        
-        tunnels_with_gain.sort(key=lambda x: (-x[0], x[1]))
-        return set(kl for _, kl in tunnels_with_gain[:budget])
-    
-    # Iterative greedy
-    protected = set()
-    remaining = list(feasible)
-    
-    accumulated_shifts: Dict[Tuple[int, int], float] = {e: 0.0 for e in topology.capacities}
-    accumulated_probs: Dict[Tuple[int, int], float] = {e: 0.0 for e in topology.capacities}
-    
-    while remaining and len(protected) < budget:
-        best_tunnel = None
-        best_gain = float('-inf')
-        best_shifts = {}
-        
-        for tunnel in remaining:
-            gain, shifts = compute_marginal_gain_with_penalty(
-                tunnel, topology, accumulated_shifts, accumulated_probs
-            )
-            if gain > best_gain + 1e-12:
-                best_gain = gain
-                best_tunnel = tunnel
-                best_shifts = shifts
-        
-        if best_tunnel is None or best_gain <= 0:
-            break
-        
-        protected.add(best_tunnel.key_link)
-        remaining.remove(best_tunnel)
-        
-        for k_edge, shift in best_shifts.items():
-            accumulated_shifts[k_edge] = accumulated_shifts.get(k_edge, 0.0) + shift
-            accumulated_probs[k_edge] = accumulated_probs.get(k_edge, 0.0) + best_tunnel.srlg_prob
-    
-    return protected
-
-
-def select_optimal_ilp_srlg(
-    topology: SRLGTopologyData, 
-    budget: int,
-) -> Set[Tuple[int, int]]:
-    """MIP for SRLG/IBF model with expected capacity constraints."""
-    try:
-        from scipy.optimize import milp, LinearConstraint, Bounds
-        import numpy as np
-    except ImportError:
-        log.warning("SciPy not available, falling back to greedy")
-        return select_cta_hlp_srlg(topology, budget)
-    
-    feasible_tunnels = [t for t in topology.srlg_candidate_tunnels if t.feasible]
-    n_k = len(feasible_tunnels)
-    if n_k == 0 or budget == 0:
-        return set()
-    
-    target_budget = min(n_k, budget)
-    
-    # Objective: expected traffic gain
-    gains = np.array([t.marginal_gain for t in feasible_tunnels])
-    
-    # Budget constraint
-    A_budget = np.ones((1, n_k))
-    rhs_budget = np.array([target_budget])
-    
-    # Capacity constraints: L_0(k) + Σ q_τ shift_τ(k) x_τ ≤ C_k
-    edges_list = list(topology.capacities.keys())
-    n_e = len(edges_list)
-    
-    A_cap = np.zeros((n_e, n_k))
-    rhs_cap = np.zeros(n_e)
-    
-    for j, k_edge in enumerate(edges_list):
-        cap = topology.capacities[k_edge]
-        base = topology.baseline_loads.get(k_edge, 0.0)
-        rhs_cap[j] = max(0.0, cap - base)
-        
-        for i, tunnel in enumerate(feasible_tunnels):
-            if k_edge in tunnel.detour_shifts:
-                A_cap[j, i] = tunnel.srlg_prob * tunnel.detour_shifts[k_edge]
-    
-    if n_e > 0:
-        A = np.vstack([A_budget, A_cap])
-        lb = np.zeros(1 + n_e)
-        ub = np.concatenate([rhs_budget, rhs_cap])
-    else:
-        A = A_budget
-        lb = np.zeros(1)
-        ub = rhs_budget
-    
-    res = milp(
-        c=-gains,
-        integrality=np.ones(n_k),
-        bounds=Bounds(0, 1),
-        constraints=LinearConstraint(A, lb, ub),
-    )
-    
-    if res.success and res.x is not None:
-        selected = [feasible_tunnels[i].key_link for i in range(n_k) if res.x[i] > 0.5]
-        return set(selected)
-    else:
-        log.warning(f"SRLG MIP failed (status={res.status}), falling back to greedy")
-        return select_cta_hlp_srlg(topology, budget)
+# select_cta_hlp_srlg and select_optimal_ilp_srlg are defined above
 
 
 SRLG_BASELINE_SELECTORS = {
