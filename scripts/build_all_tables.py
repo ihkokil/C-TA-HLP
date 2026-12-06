@@ -70,14 +70,14 @@ def get_perturbed(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_headroom(df: pd.DataFrame) -> pd.DataFrame:
-    """Filter to headroom sensitivity runs."""
+    """Filter to headroom sensitivity runs (canonical replicate 0 or NaN)."""
     if 'headroom_factor' not in df.columns:
         return pd.DataFrame()
     hf = df['headroom_factor']
     if hf.dtype == 'object':
-        hr = df[hf.notna() & (hf != '') & (hf != 'nan')].copy()
+        hr = df[(hf.notna() & (hf != '') & (hf != 'nan')) & (df['replicate'].isna() | (df['replicate'] == 0))].copy()
     else:
-        hr = df[hf.notna() & (hf != '')].copy()
+        hr = df[(hf.notna() & (hf != '')) & (df['replicate'].isna() | (df['replicate'] == 0))].copy()
     return hr
 
 
@@ -335,11 +335,18 @@ def generate_set_overlap_table(df: pd.DataFrame, output_path: str) -> pd.DataFra
 # =============================================================================
 
 def generate_headroom_table(df: pd.DataFrame, output_path: str) -> pd.DataFrame:
-    """Generate headroom sensitivity table (Table VII equivalent)."""
+    """Generate headroom sensitivity table (Table VII equivalent) for Abilene B=4."""
     hr = get_headroom(df)
     
     if len(hr) == 0:
         print("No headroom data found, skipping")
+        return pd.DataFrame()
+    
+    # Filter to Abilene B=4 as per caption
+    hr = hr[(hr['topology'] == 'abilene') & (hr['budget'] == 4)].copy()
+    
+    if len(hr) == 0:
+        print("No headroom data for Abilene B=4, skipping")
         return pd.DataFrame()
     
     baselines = ['HLP_2020', 'Max_Traffic', 'C_TA_HLP']
@@ -357,7 +364,7 @@ def generate_headroom_table(df: pd.DataFrame, output_path: str) -> pd.DataFrame:
         r"\midrule",
     ]
     
-    for (topo, hf, budget), group in hr.groupby(['topology', 'headroom_factor', 'budget']):
+    for hf, group in hr.groupby('headroom_factor'):
         for scheme in baselines:
             rows = group[group['baseline'] == scheme]
             if len(rows) == 0:
