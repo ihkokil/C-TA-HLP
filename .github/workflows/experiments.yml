@@ -78,46 +78,6 @@ jobs:
             latex/generated/*.tex
           retention-days: 30
 
-  slf-campaign:
-    name: SLF Campaign (Exact Evaluator - Baseline)
-    needs: [unit-tests]
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: 'pip'
-      - name: Install dependencies
-        run: |
-          pip install --upgrade pip
-          pip install -r requirements.txt
-      - name: Validate SLF evaluator
-        run: python -m experiments.run_evaluator_campaign --run-validation --failure-model SLF
-      - name: Run SLF campaign
-        run: |
-          python -m experiments.run_evaluator_campaign \
-            --topologies abilene geant germany50 nobel-eu \
-            --budgets 2 4 6 8 \
-            --replicates 1 \
-            --n-perturbations 20 \
-            --estimands unconditional conditional \
-            --failure-model SLF \
-            --out-dir results/evaluator_slf
-      - name: Generate all LaTeX tables
-        run: python scripts/build_all_tables.py --input results/evaluator_slf/raw_results.csv --output latex/generated_slf/
-      - name: Upload SLF results artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: slf-results-${{ github.sha }}
-          path: |
-            results/evaluator_slf/raw_results.csv
-            results/evaluator_slf/experiment_config.json
-            latex/generated_slf/*.tex
-          retention-days: 30
-
   # Legacy Monte Carlo campaigns (kept for comparison)
   sndlib-statistical:
     name: SNDlib Statistical Campaign (Monte Carlo, 5 reps)
@@ -189,7 +149,7 @@ jobs:
 
   release-results:
     name: Publish Release with Experiment Artifacts
-    needs: [srlg-campaign, slf-campaign, sndlib-statistical, baseline-comparison]
+    needs: [srlg-campaign, sndlib-statistical, baseline-comparison]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
@@ -200,7 +160,6 @@ jobs:
         run: |
           mkdir -p release_package
           cp -r artifacts/srlg-results-*/* release_package/ 2>/dev/null || true
-          cp -r artifacts/slf-results-*/* release_package/ 2>/dev/null || true
           cp -r artifacts/sndlib-results/* release_package/ 2>/dev/null || true
           cp -r artifacts/baseline-results/* release_package/ 2>/dev/null || true
           tar -czf cta-hlp-results-${{ github.ref_name }}.tar.gz release_package/
@@ -214,7 +173,6 @@ jobs:
             
             **Reproduced via GitHub Actions CI**:
             - SRLG exact evaluator campaign (1 replicate × 4 topologies × 4 budgets × 6 baselines + 20 perturbed matrices)
-            - SLF exact evaluator campaign (baseline comparison)
             - Monte Carlo statistical campaigns (5 replicates)
             - LaTeX tables & publication-ready figures
             
