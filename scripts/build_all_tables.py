@@ -269,8 +269,10 @@ def generate_set_overlap_table(df: pd.DataFrame, output_path: str) -> pd.DataFra
             set2 = protected.get(b2, set())
             if len(set1) == 0 and len(set2) == 0:
                 jaccard = 1.0
+                inter = 0
             elif len(set1) == 0 or len(set2) == 0:
                 jaccard = 0.0
+                inter = 0
             else:
                 inter = len(set1 & set2)
                 union = len(set1 | set2)
@@ -278,17 +280,6 @@ def generate_set_overlap_table(df: pd.DataFrame, output_path: str) -> pd.DataFra
             # Use label as key but replace $ with _ for dict key
             key = label.replace('$', '').replace('\\cap', 'cap').replace('\\', '')
             row[key] = f"{jaccard:.2f} ({inter})"
-            set1 = protected.get(b1, set())
-            set2 = protected.get(b2, set())
-            if len(set1) == 0 and len(set2) == 0:
-                jaccard = 1.0
-            elif len(set1) == 0 or len(set2) == 0:
-                jaccard = 0.0
-            else:
-                inter = len(set1 & set2)
-                union = len(set1 | set2)
-                jaccard = inter / union if union > 0 else 0.0
-            row[label] = f"{jaccard:.2f} ({inter})"
         
         overlap_rows.append(row)
     
