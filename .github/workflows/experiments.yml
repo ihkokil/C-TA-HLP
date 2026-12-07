@@ -66,8 +66,13 @@ jobs:
             --out-dir results/evaluator_srlg
       - name: Generate all LaTeX tables
         run: python scripts/build_all_tables.py --input results/evaluator_srlg/raw_results.csv --output latex/generated/
-      - name: Verify consistency
-        run: python scripts/verify_consistency.py --paper latex/bare_jrnl.tex --tables latex/generated/ --csv results/evaluator_srlg/raw_results.csv
+      - name: Verify consistency (optional)
+        run: |
+          if [ -f "latex/bare_jrnl.tex" ]; then
+            python scripts/verify_consistency.py --paper latex/bare_jrnl.tex --tables latex/generated/ --csv results/evaluator_srlg/raw_results.csv
+          else
+            echo "Paper file not found (latex/ is gitignored). Skipping consistency check. Artifacts will still be uploaded."
+          fi
       - name: Upload SRLG results artifact
         uses: actions/upload-artifact@v4
         with:
