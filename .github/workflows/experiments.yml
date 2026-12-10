@@ -33,8 +33,8 @@ env:
   LC_ALL: C.UTF-8
 
 jobs:
-  fast:
-    name: fast
+  fast-tier:
+    name: Fast Tier Validation
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -96,7 +96,7 @@ jobs:
       - name: Upload fast-tier evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: fast-evidence-${{ github.run_id }}
+          name: fast-tier-evidence-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/code-hashes.json
           if-no-files-found: error
