@@ -544,7 +544,10 @@ def main():
     log.info("Generating tables...")
     
     generate_statistical_table(raw_results, os.path.join(args.out_dir, "statistical_table.tex"))
-    generate_baseline_comparison_table(raw_results, os.path.join(args.out_dir, "baseline_comparison.csv"))
+    
+    # Skip baseline comparison table in smoke mode (needs both SLF and SRLG)
+    if not (args.mode == "smoke" and args.failure_model == "SLF"):
+        generate_baseline_comparison_table(raw_results, os.path.join(args.out_dir, "baseline_comparison.csv"))
     
     if config.traffic_uncertainty:
         generate_traffic_uncertainty_stats(raw_results, os.path.join(args.out_dir, "traffic_uncertainty_stats.csv"))
