@@ -11,13 +11,12 @@ if ROOT not in sys.path:
     sys.path.append(ROOT)
 
 from src.selection import (
-    CandidateTunnel,
+    SelectionCandidate,
     greedy_select,
-    milp_select,
+    mip_select,
     objective_of,
-    to_selection_candidates,
 )
-from src.evaluator import build_topology_data
+from src.evaluator import build_topology_data, to_selection_candidates
 
 
 def test_mip_deterministic_same_inputs():
@@ -38,12 +37,13 @@ def test_mip_deterministic_same_inputs():
     candidates = to_selection_candidates(topology)
 
     # Run MIP multiple times
-    results = [milp_select(candidates, budget=2) for _ in range(5)]
+    results = [mip_select(candidates, budget=2, capacities=topology.capacities, 
+                          baseline_loads=topology.baseline_loads, traffic=traffic) for _ in range(5)]
 
     # All results must be identical
     for i in range(1, len(results)):
-        assert results[i] == results[0], (
-            f"MIP non-deterministic: run 0={results[0]}, run {i}={results[i]}"
+        assert results[i].selected == results[0].selected, (
+            f"MIP non-deterministic: run 0={results[0].selected}, run {i}={results[i].selected}"
         )
 
     print("  MIP determinism test PASSED")
@@ -67,11 +67,13 @@ def test_mip_objective_matches_greedy_for_slf():
     candidates = to_selection_candidates(topology)
 
     for budget in [1, 2, 3]:
-        greedy = greedy_select(candidates, budget)
-        milp = milp_select(candidates, budget)
+        greedy_result = greedy_select(candidates, budget, capacities=topology.capacities,
+                                      baseline_loads=topology.baseline_loads, traffic=traffic)
+        milp_result = mip_select(candidates, budget, capacities=topology.capacities,
+                                 baseline_loads=topology.baseline_loads, traffic=traffic)
 
-        greedy_obj = objective_of(greedy, candidates)
-        milp_obj = objective_of(milp, candidates)
+        greedy_obj = objective_of(greedy_result.selected, candidates)
+        milp_obj = objective_of(milp_result.selected, candidates)
 
         # Greedy objective must equal MIP objective (modular = optimal)
         assert abs(greedy_obj - milp_obj) <= 1e-9 * max(1.0, abs(milp_obj)), (
@@ -94,8 +96,9 @@ def test_mip_respects_budget():
     candidates = to_selection_candidates(topology)
 
     for budget in [1, 2, 3]:
-        milp = milp_select(candidates, budget)
-        assert len(milp) <= budget, f"Budget {budget}: MIP selected {len(milp)} links"
+        milp_result = mip_select(candidates, budget, capacities=topology.capacities,
+                                 baseline_loads=topology.baseline_loads, traffic=traffic)
+        assert len(milp_result.selected) <= budget, f"Budget {budget}: MIP selected {len(milp_result.selected)} links"
 
     print("  MIP budget constraint test PASSED")
 
@@ -115,10 +118,11 @@ def test_mip_respects_feasibility():
     infeasible = {c.key_link for c in candidates if not c.feasible}
     feasible = {c.key_link for c in candidates if c.feasible}
 
-    milp = milp_select(candidates, budget=2)
+    milp_result = mip_select(candidates, budget=2, capacities=topology.capacities,
+                             baseline_loads=topology.baseline_loads, traffic=traffic)
 
     # MIP must not select infeasible candidates
-    for link in milp:
+    for link in milp_result.selected:
         assert link in feasible, f"MIP selected infeasible link {link}"
         assert link not in infeasible, f"MIP selected infeasible link {link}"
 
@@ -137,11 +141,12 @@ def test_greedy_deterministic():
     topology = build_topology_data(G, traffic, "greedy_det_test")
     candidates = to_selection_candidates(topology)
 
-    results = [greedy_select(candidates, budget=2) for _ in range(5)]
+    results = [greedy_select(candidates, budget=2, capacities=topology.capacities,
+                             baseline_loads=topology.baseline_loads, traffic=traffic) for _ in range(5)]
 
     for i in range(1, len(results)):
-        assert results[i] == results[0], (
-            f"Greedy non-deterministic: run 0={results[0]}, run {i}={results[i]}"
+        assert results[i].selected == results[0].selected, (
+            f"Greedy non-deterministic: run 0={results[0].selected}, run {i}={results[i].selected}"
         )
 
     print("  Greedy determinism test PASSED")
@@ -159,14 +164,15 @@ def test_objective_of_consistency():
     topology = build_topology_data(G, traffic, "obj_test")
     candidates = to_selection_candidates(topology)
 
-    selected = greedy_select(candidates, budget=2)
-    obj = objective_of(selected, candidates)
+    greedy_result = greedy_select(candidates, budget=2, capacities=topology.capacities,
+                                  baseline_loads=topology.baseline_loads, traffic=traffic)
+    obj = objective_of(greedy_result.selected, candidates)
 
-    # Sum of marginal gains of selected candidates
-    sum_gains = sum(c.marginal_gain for c in candidates if c.key_link in selected)
+    # Sum of weights of selected candidates
+    sum_weights = sum(c.weight for c in candidates if c.key_link in greedy_result.selected)
 
-    assert abs(obj - sum_gains) <= 1e-9, (
-        f"objective_of={obj} != sum of marginal gains={sum_gains}"
+    assert abs(obj - sum_weights) <= 1e-9, (
+        f"objective_of={obj} != sum of weights={sum_weights}"
     )
 
     print("  objective_of consistency test PASSED")

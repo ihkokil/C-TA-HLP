@@ -10,10 +10,13 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if ROOT not in sys.path:
     sys.path.append(ROOT)
 
-from src.bpp import bpp, compute_key_links
+from src.bpp import bpp, find_key_links, build_edge_to_sd_index
 from src.protection import compute_hlp
 from src.evaluator import build_topology_data, select_hlp_2020, to_selection_candidates
 from src.selection import objective_of
+from src.shortest_path import dijkstra
+from src.path_construction import build_primary_paths
+from src.lfc import compute_lfc
 
 
 def test_hlp_2020_matches_bpp():
@@ -38,8 +41,11 @@ def test_hlp_2020_matches_bpp():
     hlp_2020 = select_hlp_2020(topology, budget=2)
 
     # Select using original bpp (which uses key links and topological reachability)
-    key_links = compute_key_links(G)
-    bpp_result = bpp(G, {c: {n for n in G.nodes() if n != c} for c in G.nodes()}, R=1.0, max_links=2)
+    next_hops = {c: compute_lfc(G, c) for c in G.nodes()}
+    primary_paths = build_primary_paths(G, next_hops)
+    edge_index = build_edge_to_sd_index(primary_paths)
+    key_links = find_key_links(G, next_hops, edge_index)
+    bpp_result = bpp(G, next_hops, R=1.0, max_links=2)
 
     # Both should select from the same key links
     assert hlp_2020.issubset(key_links), f"HLP_2020 selected non-key links: {hlp_2020 - key_links}"

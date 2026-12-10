@@ -16,7 +16,7 @@ from src.evaluator import (
     compute_estimands,
     to_selection_candidates,
 )
-from src.selection import objective_of, greedy_select, milp_select
+from src.selection import objective_of, greedy_select, mip_select
 
 
 def test_objective_is_rescued_traffic():
@@ -104,14 +104,16 @@ def test_infeasible_tunnels_excluded_from_selection():
     infeasible_links = {c.key_link for c in candidates if not c.feasible}
     feasible_links = {c.key_link for c in candidates if c.feasible}
 
-    greedy = greedy_select(candidates, budget=2)
-    milp = milp_select(candidates, budget=2)
+    greedy_result = greedy_select(candidates, budget=2, capacities=topology.capacities,
+                                  baseline_loads=topology.baseline_loads, traffic=traffic)
+    milp_result = mip_select(candidates, budget=2, capacities=topology.capacities,
+                             baseline_loads=topology.baseline_loads, traffic=traffic)
 
-    for link in greedy:
+    for link in greedy_result.selected:
         assert link in feasible_links, f"Greedy selected infeasible link {link}"
         assert link not in infeasible_links, f"Greedy selected infeasible link {link}"
 
-    for link in milp:
+    for link in milp_result.selected:
         assert link in feasible_links, f"MIP selected infeasible link {link}"
         assert link not in infeasible_links, f"MIP selected infeasible link {link}"
 

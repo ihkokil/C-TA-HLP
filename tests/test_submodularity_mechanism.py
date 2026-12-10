@@ -20,6 +20,7 @@ from src.evaluator_srlg import (
     compute_congestion_penalty,
 )
 from src.selection import greedy_select, objective_of
+from src.utils import normalize_edge
 
 
 def test_slf_objective_is_modular():
@@ -43,10 +44,11 @@ def test_slf_objective_is_modular():
     # The marginal gain of adding a tunnel to a set should be independent of the set
     # (when capacities don't bind)
     for budget in [1, 2, 3]:
-        greedy = greedy_select(candidates, budget)
+        greedy_result = greedy_select(candidates, budget, capacities=topology.capacities,
+                                      baseline_loads=topology.baseline_loads, traffic=traffic)
         # The objective should be sum of individual marginal gains
-        obj = objective_of(greedy, candidates)
-        sum_individual = sum(c.marginal_gain for c in candidates if c.key_link in greedy)
+        obj = objective_of(greedy_result.selected, candidates)
+        sum_individual = sum(c.weight for c in candidates if c.key_link in greedy_result.selected)
         assert abs(obj - sum_individual) < 1e-9
 
     print("  SLF modularity test PASSED")
@@ -79,12 +81,10 @@ def test_srlg_objective_is_submodular():
 
     # For submodular function, marginal gain of adding element to larger set <= smaller set
     # This is hard to test directly without the full submodular machinery
-    # But we can verify the greedy doesn't exceed MIP by more than (1-1/e) bound
-    # (though the capacitated case is NP-hard and the bound is open)
-    
-    # Just verify the function runs and produces reasonable results
-    greedy = greedy_select(candidates, budget=2)
-    assert len(greedy) <= 2
+    # But we can verify the function runs and produces reasonable results
+    greedy = greedy_select(candidates, budget=2, capacities=topology.capacities,
+                           baseline_loads=topology.baseline_loads, traffic=traffic)
+    assert len(greedy.selected) <= 2
     
     print("  SRLG submodularity test PASSED (structure verified)")
 
