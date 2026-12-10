@@ -5,9 +5,17 @@
     "runner_image": "ubuntu24",
     "runner_image_version": "20261129.29.1"
   },
-  "failed_steps": [],
-  "finished_at": null,
-  "jobs": {},
+  "failed_steps": [
+    {
+      "conclusion": "failure",
+      "job": "Fast Tier Validation",
+      "step": "Smoke every experiment entry point"
+    }
+  ],
+  "finished_at": "2026-12-10T14:49:19.746046+00:00",
+  "jobs": {
+    "Fast Tier Validation": "failure"
+  },
   "ref": "refs/heads/revision/q1",
   "reporting_code_files": [
     "archive/v0_submission/IEEEtran.cls",
@@ -88,6 +96,6 @@
   "run_url": "https://github.com/ihkokil/C-TA-HLP/actions/runs/48572310379",
   "sha": "05744f38eed06afa2858aebe60751ed02c49a797",
   "started_at": "2026-12-10T14:48:33.805530+00:00",
-  "state": "running",
+  "state": "failure",
   "workflow": "C-TA-HLP Reproducibility"
 }
