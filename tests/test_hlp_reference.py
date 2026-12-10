@@ -12,7 +12,7 @@ if ROOT not in sys.path:
 
 from src.bpp import bpp, find_key_links, build_edge_to_sd_index
 from src.protection import compute_hlp
-from src.evaluator import build_topology_data, select_hlp_2020, to_selection_candidates
+from src.evaluator import build_topology_data, select_hlp_2020, select_cta_hlp, to_selection_candidates
 from src.selection import objective_of
 from src.shortest_path import dijkstra
 from src.path_construction import build_primary_paths
