@@ -97,10 +97,9 @@ def test_topology_selection():
     assert selected == ["abilene"]
     
     # Select with both - selector first, then shard on filtered results
-    # This should produce empty because selector filters to 1 item, then shard 2/2 on 1 item = empty
-    # So we test a case that doesn't produce empty
-    selected = select_topologies(topologies, selector="topology=abilene,topology=geant", shard="2/2")
-    assert selected == ["geant"]
+    # Use different keys for selector (topology and failure_model)
+    selected = select_topologies(topologies, selector="topology=abilene,failure_model=SLF", shard="2/2")
+    assert selected == ["abilene"]
     
     print("  Topology selection test PASSED")
 

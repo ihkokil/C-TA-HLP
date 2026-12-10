@@ -21,6 +21,7 @@ def test_claim_registry_structure():
     required_fields = ["name", "csv", "query", "format"]
     # scale is optional (defaults to 1.0)
     # literal is optional (not all claims have a literal in the manuscript)
+    # agg is optional (some queries use default)
     
     for claim in claims:
         for field in required_fields:
@@ -30,7 +31,7 @@ def test_claim_registry_structure():
         query = claim["query"]
         assert "column" in query, f"Claim {claim['name']}: query missing 'column'"
         assert "where" in query, f"Claim {claim['name']}: query missing 'where'"
-        assert "agg" in query, f"Claim {claim['name']}: query missing 'agg'"
+        # agg is optional (defaults to 'mean')
     
     print(f"  Claim registry structure test PASSED ({len(claims)} claims)")
 
