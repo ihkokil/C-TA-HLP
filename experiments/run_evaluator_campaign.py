@@ -549,7 +549,7 @@ def main():
     if not (args.mode == "smoke" and args.failure_model == "SLF"):
         generate_baseline_comparison_table(raw_results, os.path.join(args.out_dir, "baseline_comparison.csv"))
     
-    if config.traffic_uncertainty:
+    if config.traffic_uncertainty and not (args.mode == "smoke" and args.failure_model == "SLF"):
         generate_traffic_uncertainty_stats(raw_results, os.path.join(args.out_dir, "traffic_uncertainty_stats.csv"))
     
     if config.headroom_factors:
