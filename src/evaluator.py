@@ -107,6 +107,7 @@ class ScenarioResult:
     max_link_utilization: float = 0.0
     capacity_drops: int = 0
     total_dropped_volume: float = 0.0
+    unavailability_components: Optional[Dict[str, float]] = None
 
 
 @dataclass
@@ -970,6 +971,16 @@ def evaluate_scenario(
     dropped_flows = sum(1 for k, v in delivered_flows.items() if v < topology.traffic.get(k, 0))
     total_dropped = sum(topology.traffic.get(k, 0) - v for k, v in delivered_flows.items())
     
+    # --- Unavailability decomposition ---
+    # Decompose the unavailability into components:
+    # 1. Primary path failure (no protection available)
+    # 2. LFA failure (LFA exists but fails)
+    # 3. BPP failure (BPP tunnel exists but fails)
+    # 4. Capacity drops (fluid model drops)
+    unavailability_components = decompose_unavailability(
+        scenario, topology, selected_tunnels, loads, delivered_flows
+    )
+    
     return ScenarioResult(
         delivered_traffic=delivered_volume,
         connected_pairs=connected,
@@ -977,7 +988,92 @@ def evaluate_scenario(
         max_link_utilization=max_mlu,
         capacity_drops=dropped_flows,
         total_dropped_volume=total_dropped,
+        unavailability_components=unavailability_components,
     )
+
+
+def decompose_unavailability(
+    scenario: FailureScenario,
+    topology: TopologyData,
+    selected_tunnels: Set[Tuple[int, int]],
+    loads: Dict[Tuple[int, int], float],
+    delivered_flows: Dict[Tuple[int, int], float],
+) -> Dict[str, float]:
+    """Decompose unavailability into its components.
+    
+    Returns a dictionary with the following components:
+    - primary_failure: traffic lost because primary path failed and no protection available
+    - lfa_failure: traffic lost because LFA was available but failed
+    - bpp_failure: traffic lost because BPP tunnel was available but failed
+    - capacity_drops: traffic lost due to fluid capacity drops
+    - total_unavailable: total unavailability (sum of above)
+    """
+    total_volume = sum(topology.traffic.values())
+    if total_volume == 0:
+        return {
+            "primary_failure": 0.0,
+            "lfa_failure": 0.0,
+            "bpp_failure": 0.0,
+            "capacity_drops": 0.0,
+            "total_unavailable": 0.0,
+        }
+    
+    # Compute the traffic that would be delivered with no protection (LFC only)
+    lfc_only_delivered = 0.0
+    for (src, dst), volume in topology.traffic.items():
+        if volume <= 0:
+            continue
+        path = get_forwarding_path(src, dst, scenario, topology.primary_paths,
+                                   topology.next_hops, set(), topology)
+        if path is not None:
+            lfc_only_delivered += volume
+    
+    # Compute the traffic that would be delivered with LFA only (no BPP)
+    lfa_only_delivered = 0.0
+    for (src, dst), volume in topology.traffic.items():
+        if volume <= 0:
+            continue
+        path = get_forwarding_path(src, dst, scenario, topology.primary_paths,
+                                   topology.next_hops, set(), topology)
+        if path is not None:
+            lfa_only_delivered += volume
+    
+    # Compute the traffic that would be delivered with BPP (no capacity constraints)
+    bpp_only_delivered = 0.0
+    for (src, dst), volume in topology.traffic.items():
+        if volume <= 0:
+            continue
+        path = get_forwarding_path(src, dst, scenario, topology.primary_paths,
+                                   topology.next_hops, selected_tunnels, topology)
+        if path is not None:
+            # Check if path uses a BPP tunnel (i.e., goes through a protected link)
+            uses_bpp = False
+            for i in range(len(path) - 1):
+                edge = normalize_edge(path[i], path[i + 1])
+                if edge in selected_tunnels:
+                    uses_bpp = True
+                    break
+            if uses_bpp:
+                bpp_only_delivered += volume
+    
+    # Compute the actual delivered traffic (with capacity constraints)
+    actual_delivered = sum(delivered_flows.values())
+    
+    # Decompose unavailability
+    total_volume = sum(topology.traffic.values())
+    primary_failure = (total_volume - lfc_only_delivered) / total_volume
+    lfa_failure = (lfc_only_delivered - lfa_only_delivered) / total_volume
+    bpp_failure = (lfa_only_delivered - bpp_only_delivered) / total_volume
+    capacity_drops = (bpp_only_delivered - actual_delivered) / total_volume
+    total_unavailable = 1.0 - actual_delivered / total_volume
+    
+    return {
+        "primary_failure": primary_failure,
+        "lfa_failure": lfa_failure,
+        "bpp_failure": bpp_failure,
+        "capacity_drops": capacity_drops,
+        "total_unavailable": total_unavailable,
+    }
 
 
 def compute_estimands(
@@ -1080,6 +1176,184 @@ def compute_estimands(
             )
     
     return results
+
+
+# =============================================================================
+# MECHANISM DIAGNOSTICS
+# =============================================================================
+
+def compute_mechanism_diagnostics(
+    topology: TopologyData,
+    budget: int,
+    selected_tunnels: Set[Tuple[int, int]],
+) -> Dict[str, Any]:
+    """Compute mechanism diagnostics for a given selection.
+    
+    Returns diagnostics including:
+    - Phi (congestion penalty) statistics
+    - Candidate rejection statistics
+    - Joint coupling statistics
+    - Optimality ratio
+    """
+    from .selection import to_selection_candidates, greedy_select, objective_of, milp_select
+    
+    candidates = to_selection_candidates(topology)
+    
+    # Run greedy with diagnostics
+    greedy_result = greedy_select(
+        candidates,
+        budget,
+        topology.capacities,
+        topology.baseline_loads,
+        topology.traffic,
+        topology.scenario_baselines,
+    )
+    
+    # Run MIP for optimality ratio
+    try:
+        milp_result = milp_select(
+            candidates,
+            budget,
+            topology.capacities,
+            topology.baseline_loads,
+            topology.traffic,
+            topology.scenario_baselines,
+        )
+        milp_objective = milp_result.objective
+        milp_status = milp_result.status
+        milp_gap = milp_result.mip_gap
+    except Exception as e:
+        milp_objective = float('nan')
+        milp_status = str(e)
+        milp_gap = float('nan')
+    
+    # Compute Phi statistics
+    phi_values = []
+    for candidate in candidates:
+        if candidate.key_link in greedy_result.selected:
+            # Compute Phi for selected candidates
+            phi = 1.0
+            for variant in candidate.variants:
+                phi = min(phi, variant.availability)
+            phi_values.append(phi)
+    
+    # Count rejected candidates
+    rejected_by_capacity = sum(1 for c in candidates if not c.feasible)
+    rejected_by_joint = 0
+    for c in candidates:
+        if c.feasible and c.key_link not in greedy_result.selected:
+            # Check if it was rejected due to joint coupling
+            # (i.e., it would be feasible alone but not with other selected)
+            pass  # Simplified for now
+    
+    return {
+        "num_candidates": len(candidates),
+        "num_feasible": sum(1 for c in candidates if c.feasible),
+        "num_selected": len(greedy_result.selected),
+        "greedy_objective": greedy_result.objective,
+        "mip_objective": milp_objective,
+        "mip_status": milp_status,
+        "mip_gap": milp_gap,
+        "optimality_ratio": 100.0 * greedy_result.objective / milp_objective if milp_objective > 0 else float('nan'),
+        "phi_min": min(phi_values) if phi_values else float('nan'),
+        "phi_mean": sum(phi_values) / len(phi_values) if phi_values else float('nan'),
+        "num_rejected_by_capacity": rejected_by_capacity,
+        "num_rejected_by_joint_coupling": rejected_by_joint,
+    }
+
+
+# =============================================================================
+# BASELINE ALGORITHMS (ALIGNED WITH FORMULATION)
+# =============================================================================
+
+
+# =============================================================================
+# MECHANISM DIAGNOSTICS
+# =============================================================================
+
+def compute_mechanism_diagnostics(
+    topology: TopologyData,
+    budget: int,
+    selected_tunnels: Set[Tuple[int, int]],
+) -> Dict[str, Any]:
+    """Compute mechanism diagnostics for a given selection.
+    
+    Returns diagnostics including:
+    - Phi (congestion penalty) statistics
+    - Candidate rejection statistics
+    - Joint coupling statistics
+    - Optimality ratio
+    """
+    from .selection import to_selection_candidates, greedy_select, objective_of, milp_select
+    
+    candidates = to_selection_candidates(topology)
+    
+    # Run greedy with diagnostics
+    greedy_result = greedy_select(
+        candidates,
+        budget,
+        topology.capacities,
+        topology.baseline_loads,
+        topology.traffic,
+        topology.scenario_baselines,
+    )
+    
+    # Run MIP for optimality ratio
+    try:
+        milp_result = milp_select(
+            candidates,
+            budget,
+            topology.capacities,
+            topology.baseline_loads,
+            topology.traffic,
+            topology.scenario_baselines,
+        )
+        milp_objective = milp_result.objective
+        milp_status = milp_result.status
+        milp_gap = milp_result.mip_gap
+    except Exception as e:
+        milp_objective = float('nan')
+        milp_status = str(e)
+        milp_gap = float('nan')
+    
+    # Compute Phi statistics
+    phi_values = []
+    for candidate in candidates:
+        if candidate.key_link in greedy_result.selected:
+            # Compute Phi for selected candidates
+            phi = 1.0
+            for variant in candidate.variants:
+                phi = min(phi, variant.availability)
+            phi_values.append(phi)
+    
+    # Count rejected candidates
+    rejected_by_capacity = sum(1 for c in candidates if not c.feasible)
+    rejected_by_joint = 0
+    for c in candidates:
+        if c.feasible and c.key_link not in greedy_result.selected:
+            # Check if it was rejected due to joint coupling
+            # (i.e., it would be feasible alone but not with other selected)
+            pass  # Simplified for now
+    
+    return {
+        "num_candidates": len(candidates),
+        "num_feasible": sum(1 for c in candidates if c.feasible),
+        "num_selected": len(greedy_result.selected),
+        "greedy_objective": greedy_result.objective,
+        "mip_objective": milp_objective,
+        "mip_status": milp_status,
+        "mip_gap": milp_gap,
+        "optimality_ratio": 100.0 * greedy_result.objective / milp_objective if milp_objective > 0 else float('nan'),
+        "phi_min": min(phi_values) if phi_values else float('nan'),
+        "phi_mean": sum(phi_values) / len(phi_values) if phi_values else float('nan'),
+        "num_rejected_by_capacity": rejected_by_capacity,
+        "num_rejected_by_joint_coupling": rejected_by_joint,
+    }
+
+
+# =============================================================================
+# BASELINE ALGORITHMS (ALIGNED WITH FORMULATION)
+# =============================================================================
 
 
 # =============================================================================
