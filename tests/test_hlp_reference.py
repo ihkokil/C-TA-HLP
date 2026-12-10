@@ -67,8 +67,8 @@ def test_hlp_2020_objective_is_topological():
     G.add_edge(2, 3, cost=1, capacity=1000, prob_fail=0.01)
     G.add_edge(0, 3, cost=5, capacity=1000, prob_fail=0.01)
 
-    # Traffic heavily weighted on one pair
-    traffic = {(0, 3): 1000.0, (3, 0): 1000.0}
+    # Traffic heavily weighted on one pair - but within capacity
+    traffic = {(0, 3): 100.0, (3, 0): 100.0}
 
     topology = build_topology_data(G, traffic, "hlp_obj_test")
     candidates = to_selection_candidates(topology)

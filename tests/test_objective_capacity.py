@@ -31,19 +31,21 @@ def test_objective_is_rescued_traffic():
     topology = build_topology_data(G, traffic, "obj_test")
     candidates = to_selection_candidates(topology)
 
-    selected = greedy_select(candidates, budget=2)
+    selected_result = greedy_select(candidates, budget=2, capacities=topology.capacities,
+                                    baseline_loads=topology.baseline_loads, traffic=traffic)
+    selected = selected_result.selected
     obj = objective_of(selected, candidates)
 
-    # Objective should equal sum of marginal gains of selected tunnels
-    sum_gains = sum(c.marginal_gain for c in candidates if c.key_link in selected)
-    assert abs(obj - sum_gains) < 1e-9, f"Objective {obj} != sum of gains {sum_gains}"
+    # Objective should equal sum of weights of selected tunnels
+    sum_weights = sum(c.weight for c in candidates if c.key_link in selected)
+    assert abs(obj - sum_weights) < 1e-9, f"Objective {obj} != sum of weights {sum_weights}"
 
-    # Each marginal_gain should equal sum of flows * prob_fail for that tunnel
+    # Each weight should equal sum of flows * prob_fail for that tunnel
     for c in candidates:
         if c.key_link in selected:
             expected_gain = sum(flow * c.prob_fail for flow in c.flows.values())
-            assert abs(c.marginal_gain - expected_gain) < 1e-9, (
-                f"Tunnel {c.key_link}: marginal_gain={c.marginal_gain} != "
+            assert abs(c.weight - expected_gain) < 1e-9, (
+                f"Tunnel {c.key_link}: weight={c.weight} != "
                 f"sum(flows)*prob_fail={expected_gain}"
             )
 
