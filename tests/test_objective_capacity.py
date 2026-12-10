@@ -140,15 +140,18 @@ def test_estimands_use_fluid_model():
     ta = results["unconditional"].traffic_availability
     assert 0 < ta < 1, f"Fluid model should give partial availability, got {ta}"
 
-    # Capacity drops should be counted - try to access the attribute directly
+    # Capacity drops should be counted - check expected_capacity_drops or scenario_details
     result = results["unconditional"]
     drops = 0
-    for attr in ["capacity_drops", "capacity_drop_count"]:
+    for attr in ["expected_capacity_drops", "capacity_drops", "capacity_drop_count"]:
         try:
             drops = getattr(result, attr)
             break
         except AttributeError:
             continue
+    # Also check scenario_details for capacity_drops
+    if drops == 0 and hasattr(result, "scenario_details"):
+        drops = sum(sd.capacity_drops for sd in result.scenario_details if hasattr(sd, "capacity_drops"))
     assert drops > 0, f"No capacity drops attribute found on {result}"
 
     print(f"  Fluid model traffic availability: {ta:.4f}")
