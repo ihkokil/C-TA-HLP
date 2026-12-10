@@ -1,0 +1,192 @@
+"""Tests for objective function correctness and capacity constraints."""
+from __future__ import annotations
+
+import os
+import sys
+import networkx as nx
+import pytest
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if ROOT not in sys.path:
+    sys.path.append(ROOT)
+
+from src.evaluator import (
+    build_topology_data,
+    compute_scenario_loads,
+    compute_estimands,
+    to_selection_candidates,
+)
+from src.selection import objective_of, greedy_select, milp_select
+
+
+def test_objective_is_rescued_traffic():
+    """The objective function must equal sum of rescued traffic over selected tunnels."""
+    G = nx.Graph()
+    G.add_edge(0, 1, cost=1, capacity=1000, prob_fail=0.01)
+    G.add_edge(1, 2, cost=1, capacity=1000, prob_fail=0.01)
+    G.add_edge(2, 3, cost=1, capacity=1000, prob_fail=0.01)
+    G.add_edge(0, 3, cost=5, capacity=1000, prob_fail=0.01)
+
+    traffic = {(0, 3): 100.0, (3, 0): 100.0}
+    topology = build_topology_data(G, traffic, "obj_test")
+    candidates = to_selection_candidates(topology)
+
+    selected = greedy_select(candidates, budget=2)
+    obj = objective_of(selected, candidates)
+
+    # Objective should equal sum of marginal gains of selected tunnels
+    sum_gains = sum(c.marginal_gain for c in candidates if c.key_link in selected)
+    assert abs(obj - sum_gains) < 1e-9, f"Objective {obj} != sum of gains {sum_gains}"
+
+    # Each marginal_gain should equal sum of flows * prob_fail for that tunnel
+    for c in candidates:
+        if c.key_link in selected:
+            expected_gain = sum(flow * c.prob_fail for flow in c.flows.values())
+            assert abs(c.marginal_gain - expected_gain) < 1e-9, (
+                f"Tunnel {c.key_link}: marginal_gain={c.marginal_gain} != "
+                f"sum(flows)*prob_fail={expected_gain}"
+            )
+
+    print("  Objective = rescued traffic test PASSED")
+
+
+def test_capacity_constraint_enforced_in_scenario():
+    """Per-scenario capacity constraints must be enforced in candidate feasibility."""
+    G = nx.Graph()
+    G.add_edge(0, 1, cost=1, capacity=50, prob_fail=0.01)  # Low capacity
+    G.add_edge(1, 2, cost=1, capacity=1000, prob_fail=0.01)
+    G.add_edge(0, 2, cost=3, capacity=1000, prob_fail=0.01)
+
+    traffic = {(0, 2): 150.0, (2, 0): 150.0}  # Exceeds capacity on 0-1
+    topology = build_topology_data(G, traffic, "cap_test")
+    candidates = to_selection_candidates(topology)
+
+    # Find the tunnel that uses edge (0,1) as repair path
+    for c in candidates:
+        if c.feasible:
+            # Verify that in its failure scenario, no repair path edge exceeds capacity
+            scenario = None
+            for s in topology.scenarios:
+                if s.failed_edges == c.failed_edge:
+                    scenario = s
+                    break
+            
+            if scenario:
+                loads = compute_scenario_loads(
+                    scenario, traffic, topology.primary_paths, topology.next_hops,
+                    {c.key_link}, topology
+                )
+                
+                for i in range(len(c.repair_path) - 1):
+                    e_norm = (min(c.repair_path[i], c.repair_path[i+1]),
+                              max(c.repair_path[i], c.repair_path[i+1]))
+                    cap = topology.capacities.get(e_norm, float('inf'))
+                    load = loads.get(e_norm, 0)
+                    assert load <= cap + 1e-9, (
+                        f"Feasible tunnel {c.key_link} exceeds capacity on {e_norm}: "
+                        f"load={load} > cap={cap}"
+                    )
+
+    print("  Capacity constraint in scenario test PASSED")
+
+
+def test_infeasible_tunnels_excluded_from_selection():
+    """Infeasible tunnels must never be selected by greedy or MIP."""
+    G = nx.Graph()
+    G.add_edge(0, 1, cost=1, capacity=50, prob_fail=0.01)  # Low capacity
+    G.add_edge(1, 2, cost=1, capacity=1000, prob_fail=0.01)
+    G.add_edge(0, 2, cost=3, capacity=1000, prob_fail=0.01)
+
+    traffic = {(0, 2): 150.0, (2, 0): 150.0}
+    topology = build_topology_data(G, traffic, "infeas_test")
+    candidates = to_selection_candidates(topology)
+
+    infeasible_links = {c.key_link for c in candidates if not c.feasible}
+    feasible_links = {c.key_link for c in candidates if c.feasible}
+
+    greedy = greedy_select(candidates, budget=2)
+    milp = milp_select(candidates, budget=2)
+
+    for link in greedy:
+        assert link in feasible_links, f"Greedy selected infeasible link {link}"
+        assert link not in infeasible_links, f"Greedy selected infeasible link {link}"
+
+    for link in milp:
+        assert link in feasible_links, f"MIP selected infeasible link {link}"
+        assert link not in infeasible_links, f"MIP selected infeasible link {link}"
+
+    print("  Infeasible exclusion test PASSED")
+
+
+def test_estimands_use_fluid_model():
+    """Estimands must use fluid (proportional) capacity model, not hard drops."""
+    G = nx.Graph()
+    G.add_edge(0, 1, cost=1, capacity=100, prob_fail=0.01)
+    G.add_edge(1, 2, cost=1, capacity=1000, prob_fail=0.01)
+    G.add_edge(0, 2, cost=3, capacity=1000, prob_fail=0.01)
+
+    traffic = {(0, 2): 150.0, (2, 0): 150.0}
+    topology = build_topology_data(G, traffic, "fluid_test")
+
+    # Protect the link that causes congestion on (0,1)
+    protected = {(0, 1)}
+    results = compute_estimands(topology, protected, ["unconditional"])
+
+    # With fluid model, traffic availability should be > 0 but < 1
+    # (some traffic gets through, but capacity is exceeded)
+    ta = results["unconditional"].traffic_availability
+    assert 0 < ta < 1, f"Fluid model should give partial availability, got {ta}"
+
+    # Capacity drops should be counted
+    assert results["unconditional"].capacity_drop_count > 0
+
+    print(f"  Fluid model traffic availability: {ta:.4f}")
+    print("  Fluid model test PASSED")
+
+
+def test_no_failure_scenario_included():
+    """The no-failure scenario must be included in unconditional estimand."""
+    G = nx.Graph()
+    G.add_edge(0, 1, cost=1, capacity=1000, prob_fail=0.01)
+    G.add_edge(1, 2, cost=1, capacity=1000, prob_fail=0.01)
+    G.add_edge(0, 2, cost=3, capacity=1000, prob_fail=0.01)
+
+    traffic = {(0, 2): 100.0, (2, 0): 100.0}
+    topology = build_topology_data(G, traffic, "nofail_test")
+
+    # Check that scenario 0 is no-failure
+    assert topology.scenarios[0].is_no_failure
+    assert topology.scenarios[0].failed_edges == frozenset()
+    assert topology.scenarios[0].probability > 0.9  # High probability of no failure
+
+    # Unconditional estimand must include no-failure scenario
+    results = compute_estimands(topology, set(), ["unconditional"])
+    # With no protection and no failure, all traffic delivered
+    assert results["unconditional"].traffic_availability > 0.99
+
+    print("  No-failure scenario test PASSED")
+
+
+def run_all_tests():
+    print("=" * 60)
+    print("RUNNING OBJECTIVE AND CAPACITY CONSTRAINT TESTS")
+    print("=" * 60)
+
+    test_objective_is_rescued_traffic()
+    print()
+    test_capacity_constraint_enforced_in_scenario()
+    print()
+    test_infeasible_tunnels_excluded_from_selection()
+    print()
+    test_estimands_use_fluid_model()
+    print()
+    test_no_failure_scenario_included()
+    print()
+
+    print("=" * 60)
+    print("ALL OBJECTIVE AND CAPACITY TESTS PASSED")
+    print("=" * 60)
+
+
+if __name__ == "__main__":
+    run_all_tests()
