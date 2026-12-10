@@ -45,7 +45,7 @@ def test_hlp_2020_matches_bpp():
     primary_paths = build_primary_paths(G, next_hops)
     edge_index = build_edge_to_sd_index(primary_paths)
     key_links = find_key_links(G, next_hops, edge_index)
-    bpp_result = bpp(G, next_hops, R=1.0, max_links=2)
+    bpp_result = set(bpp(G, next_hops, R=1.0, max_links=2))
 
     # Both should select from the same key links
     assert hlp_2020.issubset(key_links), f"HLP_2020 selected non-key links: {hlp_2020 - key_links}"
