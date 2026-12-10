@@ -52,7 +52,7 @@ from src.evaluator_srlg import (  # noqa: E402
 )
 from src.selection import greedy_select, variant_delivered_fraction  # noqa: E402
 from src.utils import ensure_dir, get_logger, stable_seed  # noqa: E402
-from experiments.cli_support import add_execution_arguments, select_topologies, stable_seed  # noqa: E402
+from experiments.cli_support import add_execution_arguments, select_topologies  # noqa: E402
 
 log = get_logger("mechanism_diagnostics")
 
