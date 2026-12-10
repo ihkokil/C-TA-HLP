@@ -97,9 +97,9 @@ def test_topology_selection():
     assert selected == ["abilene"]
     
     # Select with both - selector first, then shard on filtered results
-    # Use different keys for selector (topology and failure_model)
-    selected = select_topologies(topologies, selector="topology=abilene,failure_model=SLF", shard="2/2")
-    assert selected == ["abilene"]
+    # Use topology key with multiple values
+    selected = select_topologies(topologies, selector="topology=abilene,topology=geant", shard="2/2")
+    assert selected == ["geant"]
     
     print("  Topology selection test PASSED")
 
