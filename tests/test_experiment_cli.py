@@ -86,7 +86,9 @@ def test_topology_selection():
     selected = select_topologies(topologies)
     assert selected == topologies
     
-    # Select with shard
+    # Select with shard (0-indexed position % count == index - 1)
+    # positions: 0=abilene, 1=geant, 2=germany50, 3=nobel-eu
+    # shard 2/2: positions 1, 3 -> geant, nobel-eu
     selected = select_topologies(topologies, shard="2/2")
     assert selected == ["geant", "nobel-eu"]
     

@@ -48,20 +48,20 @@ def test_rocketfuel_synthetic_fallback_detected():
     """Rocketfuel loader must explicitly signal when using synthetic fallback."""
     # The .cch files are gitignored, so load_rocketfuel should use synthetic fallback
     # and the returned graph should have the expected synthetic size
-    G = load_rocketfuel("Sprint")
+    G = load_rocketfuel("Sprint315")
     
     # The synthetic fallback creates a BA graph with n=315, m=3
     # This is NOT real Rocketfuel data - it's a synthetic approximation
     assert G.number_of_nodes() == 315, (
-        f"Sprint: expected 315 nodes (synthetic), got {G.number_of_nodes()}"
+        f"Sprint315: expected 315 nodes (synthetic), got {G.number_of_nodes()}"
     )
     # BA graph with n=315, m=3 has approximately 315*3 = 945 edges
     # (actually 315*3 - 3*4/2 = 939 for BA)
     assert G.number_of_edges() >= 900, (
-        f"Sprint: expected ~945 edges (synthetic), got {G.number_of_edges()}"
+        f"Sprint315: expected ~945 edges (synthetic), got {G.number_of_edges()}"
     )
     
-    print(f"  Rocketfuel Sprint: V={G.number_of_nodes()}, E={G.number_of_edges()} (SYNTHETIC FALLBACK)")
+    print(f"  Rocketfuel Sprint315: V={G.number_of_nodes()}, E={G.number_of_edges()} (SYNTHETIC FALLBACK)")
     print("  Rocketfuel synthetic fallback detection test PASSED")
 
 
@@ -73,7 +73,8 @@ def test_no_synthetic_in_real_data_claims():
     
     # For now, just verify the synthetic fallback is detectable
     G = load_rocketfuel("Exodus")
-    assert G.number_of_nodes() == 315  # Same synthetic fallback
+    # Exodus has 79 nodes in the paper's core backbone
+    assert G.number_of_nodes() == 79
     
     print("  Synthetic data isolation test PASSED")
 

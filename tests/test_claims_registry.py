@@ -18,7 +18,8 @@ def test_claim_registry_structure():
     """Claim registry must have required fields for each claim."""
     claims = load_claims()
     
-    required_fields = ["name", "csv", "query", "scale", "format", "literal"]
+    required_fields = ["name", "csv", "query", "format", "literal"]
+    # scale is optional (defaults to 1.0)
     
     for claim in claims:
         for field in required_fields:
