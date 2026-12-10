@@ -21,12 +21,22 @@ dist/
 data/rocketfuel/*.cch
 
 # Local drafts & manuscripts (strictly local)
-latex/
+# NOTE: submission/ is intentionally IGNORED -- submission artifacts (zip, cover letter, manuscript PDF)
+# are built locally and not tracked in git. The manuscript source is submission/C_TA_HLP_Manuscript/
+# but the whole submission/ folder is a build artifact directory.
 docx/
+submission/
+
+# Agent/process documentation (local only)
+AGENTS.md
+CLAUDE.md
 
 # Jupyter notebooks
 notebooks/
 *.ipynb
+
+# Tool-generated knowledge-graph / audit artifacts
+graphify-out/
 
 # Editor & OS artifacts
 .vscode/

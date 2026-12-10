@@ -1,4 +1,12 @@
-"""SNDlib topology and empirical NetFlow demand matrix loader."""
+"""SNDlib topology and static demand-matrix loader.
+
+The SNDlib JSON files bundled with this repository contain the *static*
+origin-destination demand matrices published with the SNDlib benchmark
+release (Orlowski & Wrochna, 2010).  They are **not** NetFlow captures and
+the loader never claims otherwise: ``G.graph["demand_source"]`` records the
+provenance explicitly so that the manuscript and the artefacts cannot drift
+apart.
+"""
 from __future__ import annotations
 
 import json
@@ -23,7 +31,7 @@ def load_sndlib(
     seed: int = 42,
     headroom_factor: float = 1.5,
 ) -> Tuple[nx.Graph, Dict[Tuple[int, int], float]]:
-    """Load an authentic SNDlib network and its empirical NetFlow OD demand matrix.
+    """Load an authentic SNDlib network and its static OD demand matrix.
 
     Returns
     -------
@@ -60,7 +68,7 @@ def load_sndlib(
     mapping = {old: new for new, old in enumerate(sorted(G.nodes()))}
     G = nx.relabel_nodes(G, mapping)
 
-    # 2. Extract Empirical NetFlow Demands
+    # 2. Extract the static SNDlib demand matrix
     raw_demands = data.get("graph", {}).get("demands", {})
     traffic_matrix: Dict[Tuple[int, int], float] = {}
 
@@ -76,33 +84,20 @@ def load_sndlib(
             d = mapping[dst_old]
             traffic_matrix[(s, d)] = float(demand_val)
 
-    # 3. Calibrate link capacities to baseline shortest-path load with 1.5x engineering headroom
-    # This reflects realistic carrier capacity provisioning (keeping baseline utilization ~67%).
-    from .shortest_path import dijkstra
-    edge_loads: Dict[Tuple[int, int], float] = {tuple(sorted((u, v))): 0.0 for u, v in G.edges()}
-    for s in G.nodes():
-        dist_s, pred_s = dijkstra(G, s)
-        for d in G.nodes():
-            if s == d or (s, d) not in traffic_matrix:
-                continue
-            vol = traffic_matrix[(s, d)]
-            curr = d
-            while curr != s and curr in pred_s:
-                p = pred_s[curr]
-                if p is None:
-                    break
-                e = tuple(sorted((p, curr)))
-                if e in edge_loads:
-                    edge_loads[e] += vol
-                curr = p
+    # 3. Calibrate link capacities with the shared capacity model
+    #    (see src/capacity.py):  C_e = alpha * max(L_0(e), mean_e(L_0)).
+    #    The model is scale free, so it behaves identically on topologies
+    #    whose demand volumes differ by three orders of magnitude.
+    from .capacity import calibrate_capacities, capacity_model_metadata, compute_baseline_link_loads
+    from .path_construction import build_primary_paths
 
-    for (u, v), load in edge_loads.items():
-        G[u][v]["capacity"] = max(1000.0, float(round(load * headroom_factor, 0)))
+    primary_paths = build_primary_paths(G, {})
+    edge_loads = compute_baseline_link_loads(G, primary_paths, traffic_matrix)
+    mean_load = calibrate_capacities(G, edge_loads, headroom_factor)
 
     G.graph["topology_source"] = "sndlib"
     G.graph["demand_source"] = "sndlib_static_demand_matrix"
-    G.graph["capacity_model"] = "synthetic_1.5x_baseline_shortest_path_load"
-    G.graph["capacity_headroom_factor"] = float(headroom_factor)
+    G.graph.update(capacity_model_metadata(headroom_factor, mean_load))
     G.graph["failure_probability_model"] = "uniform_random_[0.001,0.02]"
     G.graph["dataset_name"] = name
 

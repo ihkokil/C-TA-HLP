@@ -3,29 +3,33 @@
 This module extends the SLF evaluator with:
 1. Shared Risk Link Groups (SRLG) failure model
 2. Independent Bernoulli Failures (IBF) model
-3. Congestion penalty Φ(e) derived from fluid traffic model
-4. Iterative greedy algorithm for capacitated submodular problem
-5. MIP formulation for capacitated problem WITH PER-SCENARIO CAPACITY CONSTRAINTS
+3. The congestion penalty Phi(e) derived from the fluid traffic model
+4. The capacity-aware greedy selection of :mod:`src.selection`
+5. The MIP formulation of :mod:`src.selection` with per-scenario capacity
+   constraints (shared with the SLF evaluator -- there is exactly **one**
+   MIP implementation in the repository)
 
 Key differences from SLF:
 - Multiple links can fail simultaneously (SRLG or IBF)
-- Repair paths must avoid entire failed SRLG
+- Repair paths must avoid the entire failed SRLG
 - Cross-tunnel capacity coupling exists (multiple tunnels active simultaneously)
-- Objective is submodular, not modular
-- Greedy achieves (1-1/e) approx for uncapacitated submodular case
-- With capacities: capacitated submodular maximization (NP-hard, heuristic)
 
 Failure Models:
 - SRLG: Conduits fail with probability q_j; all links in R_j fail together
 - IBF: Each link fails independently with probability p_e (Bernoulli)
 
-CORRECT MIP FOR SRLG:
-  Maximize Σ w_τ x_τ
-  s.t. Σ x_τ ≤ B
-       For each SRLG scenario j and each link k:
-         L_0(k) + Σ_{τ: failed_srlg(τ)=j} shift_τ(k) * x_τ ≤ C_k
-  When SRLG j fails, ALL tunnels with failed_srlg=j are active with FULL shifted load.
-  No probability weighting in capacity constraints - probability only in objective.
+The MIP solved here is:
+
+    maximize   sum_e w_e x_e
+    subject to sum_e x_e <= B
+               L_j(k) + sum_{e in K_j} shift_{e,j}(k) x_e <= C_k
+                   for every scenario j and every link k
+
+where ``L_j(k)`` is the link load of the *LFC-only* state of scenario ``j``
+and ``shift_{e,j}(k)`` is the load increment that protecting key link ``e``
+adds to link ``k`` in that scenario.  Both are computed with the simulator's
+own forwarding logic, so the constraint is an exact model of the link loads
+the simulator measures.
 """
 
 from __future__ import annotations
@@ -44,7 +48,7 @@ from .shortest_path import dijkstra, shortest_path, shortest_path_in_graph_minus
 from .lfc import compute_lfc_next_hops
 from .path_construction import build_primary_paths, detect_failure_point
 from .availability import path_availability
-from .utils import normalize_edge, get_logger
+from .utils import normalize_edge, get_logger, stable_seed
 from .evaluator import (
     TopologyData,
     ScenarioResult,
@@ -57,6 +61,7 @@ from .evaluator import (
     compute_key_links_and_candidates,
     compute_baseline_loads,
     build_topology_data,
+    edge_scenario_ids,
     get_forwarding_path,
     compute_scenario_loads,
     apply_capacity_constraints,
@@ -81,72 +86,123 @@ log = get_logger("evaluator_srlg")
 
 def generate_synthetic_srlgs(
     graph: nx.Graph,
-    num_srlgs: int = None,
-    max_srlg_size: int = None,
+    num_srlgs: Optional[int] = None,
+    max_srlg_size: Optional[int] = None,
     seed: int = 42,
 ) -> Tuple[List[Set[Tuple[int, int]]], List[float]]:
-    """Generate synthetic SRLGs based on geographical clustering.
-    
-    Creates SRLGs that are large enough to produce meaningful capacity coupling.
-    Default: ~1 SRLG per 5 edges, max size ~1/3 of edges.
+    """Generate synthetic Shared Risk Link Groups.
+
+    A *conduit* in the field carries a set of links that share a physical
+    route; the standard definition (RFC 8001) is a set of links that fail
+    together when the conduit is cut.  SNDlib publishes no conduit maps, so
+    the evaluation uses a **synthetic route model**: every SRLG is a simple
+    path of the graph, i.e. the set of links that follow one physical fibre
+    route.  The deviation from the fibre-conduit model is stated in the
+    manuscript.
+
+    Properties that matter for the evaluation:
+
+    * **Full coverage.**  Every link of the graph belongs to at least one
+      SRLG.  The previous generator assigned each link to exactly one
+      *node-sharing* group of up to ``|E|/3`` links, which made a single
+      "failure" remove a third of the network and left most of the key
+      links outside the candidate pool (the SRLG candidate pool was empty
+      on Abilene).
+    * **Correlated but survivable damage.**  A conduit of two to six
+      consecutive links removes a route, not a large part of the graph, so
+      the evaluation measures the effect of *correlated* failures rather
+      than of a partition.  The maximum conduit length is a parameter of
+      the model; the manuscript reports a sensitivity sweep over
+      ``max_srlg_size in {2, 4, 6, 8, 12}``.
+    * **Determinism.**  The generator is seeded and returns the same
+      groups for the same seed on every platform.
+
+    The failure probability follows the manuscript's formula
+
+        ``q_j = 0.01 * (1 + |R_j| / max_s |R_s|)``
+
+    normalised so that ``sum_j q_j <= 0.1``.
     """
     rng = random.Random(seed)
-    np_rng = np.random.default_rng(seed)
-    
+
     edges = list(graph.edges())
     n_edges = len(edges)
-    
     if n_edges == 0:
         return [], []
-    
-    # Default parameters: scale with topology size
-    if num_srlgs is None:
-        num_srlgs = max(5, n_edges // 5)  # ~1 SRLG per 5 edges
+
     if max_srlg_size is None:
-        max_srlg_size = max(3, n_edges // 3)  # up to 1/3 of edges
-    
-    # Build adjacency of edges (share a node)
-    edge_adj = {i: set() for i in range(n_edges)}
-    for i, (u1, v1) in enumerate(edges):
-        for j, (u2, v2) in enumerate(edges):
-            if i != j and (u1 in (u2, v2) or v1 in (u2, v2)):
-                edge_adj[i].add(j)
-    
-    srlgs = []
-    used_edges = set()
-    
-    for _ in range(min(num_srlgs, n_edges)):
-        # Pick a random unused edge as seed
-        available = [i for i in range(n_edges) if i not in used_edges]
-        if not available:
-            break
-        seed_idx = rng.choice(available)
-        
-        # Grow SRLG via BFS from seed
-        srlg = {seed_idx}
-        used_edges.add(seed_idx)
-        frontier = [seed_idx]
-        
-        while frontier and len(srlg) < max_srlg_size:
-            idx = frontier.pop(0)
-            neighbors = [n for n in edge_adj[idx] if n not in used_edges]
-            if neighbors:
-                n_new = rng.choice(neighbors)
-                srlg.add(n_new)
-                used_edges.add(n_new)
-                frontier.append(n_new)
-        
-        # Convert edge indices to edge tuples
-        srlg_edges = {normalize_edge(*edges[i]) for i in srlg}
-        srlgs.append(srlg_edges)
-    
-    # Assign probabilities (higher for larger SRLGs, simulating more critical conduits)
-    probs = [0.01 * (1 + len(s) / max_srlg_size) for s in srlgs]
-    # Normalize so total failure probability is reasonable
+        max_srlg_size = 6
+    max_srlg_size = max(1, min(int(max_srlg_size), n_edges))
+    if num_srlgs is None:
+        num_srlgs = max(4, n_edges // max_srlg_size)
+
+    # Adjacency of the graph, restricted to the sorted edge order so that
+    # the generation is deterministic.
+    adjacency: Dict[int, List[int]] = {node: sorted(graph.neighbors(node)) for node in graph.nodes()}
+
+    srlgs: List[Set[Tuple[int, int]]] = []
+    covered: Set[Tuple[int, int]] = set()
+    edge_set = {normalize_edge(u, v) for u, v in edges}
+
+    attempts = 0
+    max_attempts = 20 * num_srlgs + 100
+    while len(srlgs) < num_srlgs and attempts < max_attempts:
+        attempts += 1
+        # Prefer an uncovered link as the seed of the route.
+        uncovered = sorted(edge_set - covered)
+        if uncovered:
+            seed_edge = uncovered[rng.randrange(len(uncovered))]
+            u, v = seed_edge
+        else:
+            u, v = edges[rng.randrange(len(edges))]
+            seed_edge = normalize_edge(u, v)
+
+        # Grow a simple path through the graph, starting with the seed link.
+        path_edges = [seed_edge]
+        path_nodes = [u, v]
+        forward = True
+        while len(path_edges) < max_srlg_size:
+            tail = path_nodes[-1] if forward else path_nodes[0]
+            options = [
+                n for n in adjacency[tail]
+                if n not in path_nodes
+            ]
+            if not options:
+                # Try to extend the other end.
+                if not forward:
+                    break
+                forward = False
+                continue
+            nxt = options[rng.randrange(len(options))]
+            if forward:
+                path_edges.append(normalize_edge(tail, nxt))
+                path_nodes.append(nxt)
+            else:
+                path_edges.append(normalize_edge(nxt, tail))
+                path_nodes.insert(0, nxt)
+            forward = True
+
+        group = set(path_edges)
+        if group & covered and len(group) == 1:
+            # Nothing new to gain from this group.
+            continue
+        srlgs.append(group)
+        covered |= group
+
+    # Any link that is still uncovered gets a singleton SRLG, so that every
+    # link of the graph is exposed to at least one correlated failure.
+    for edge in sorted(edge_set - covered):
+        srlgs.append({edge})
+
+    if not srlgs:
+        return [], []
+
+    max_size = max(len(s) for s in srlgs)
+    probs = [0.01 * (1 + len(s) / max_size) for s in srlgs]
     total_q = sum(probs)
     if total_q > 0.1:
         probs = [p * 0.1 / total_q for p in probs]
-    
+
     return srlgs, probs
 
 
@@ -177,22 +233,25 @@ class SRLGScenario:
 
 @dataclass
 class SRLGCandidateTunnel:
-    """A candidate backup tunnel for SRLG/IBF model.
+    """A candidate backup tunnel (repair variant) for SRLG/IBF model.
     
-    In SRLG model, a tunnel protects a key link (v,d) against a specific SRLG R_j.
-    The repair path must avoid ALL edges in R_j.
+    In SRLG model, a tunnel realises the repair of a protected link
+    ``{v, B_v(d)}`` against a specific SRLG ``R_j``.  The repair path must
+    avoid ALL edges in ``R_j``.
     """
-    key_link: Tuple[int, int]          # (v, d) - the key link being protected
+    key_link: Tuple[int, int]          # protected undirected link {v, B_v(d)}
     fdn: int                           # = v (failure-detecting node)
     dst: int                           # = d (destination)
+    failed_edge: Tuple[int, int]       # the single next-hop edge {v, B_v(d)}
     failed_srlg: int                   # SRLG index that causes this failure
     failed_edges: FrozenSet[Tuple[int, int]]  # all edges in the SRLG
     repair_path: List[int]             # node list from fdn to dst avoiding failed_srlg
-    flows: Set[Tuple[int, int]]        # (src,dst) using this key link under this SRLG
+    flows: Set[Tuple[int, int]]        # (src,dst) rescued by this variant
     srlg_prob: float                   # q_j (SRLG failure probability)
     marginal_gain: float = 0.0         # w_τ = q_j * Σ T(s,d) * A(repair_path)
     feasible: bool = True              # capacity check passed
     detour_shifts: Dict[Tuple[int, int], float] = field(default_factory=dict)
+    availability: float = 1.0          # A(P_repair) on the punctured graph
     
     # For IBF model: each tunnel is for a single link failure
     # (same structure, but failed_srlg = None, failed_edges = {single_edge}, srlg_prob = p_e)
@@ -364,77 +423,125 @@ def compute_srlg_candidate_tunnels(
 ) -> Tuple[Dict[Tuple[int, int], Set[Tuple[int, int]]], List[SRLGCandidateTunnel]]:
     """Find key links and build candidate tunnels for SRLG model.
     
-    In SRLG model, a key link (v,d) is vulnerable to SRLG R_j if:
-    - The primary path of some flow (s,d) uses an edge in R_j
-    - AND |N_v(d)| == 1 (no LFA)
-    
-    The repair path must avoid ALL edges in R_j.
+    A *directed key link* is a pair ``(v, d)`` with ``|N_v(d)| == 1``; the
+    protected link is the undirected edge ``{v, B_v(d)}``.  For every SRLG
+    ``R_j`` that contains that edge, a repair variant is built whose repair
+    path avoids **all** edges of ``R_j``.
+
+    A flow is only rescued by the variant at ``v`` when ``v`` is the node
+    that *detects* the failure, i.e. when the first link of ``R_j``
+    encountered on the flow's primary path is the single next hop
+    ``(v, B_v(d))`` and it is traversed in the ``v -> B_v(d)`` direction.
+    Counting flows that are detected elsewhere would over-state the
+    rescued volume by up to 89 % in the shipped campaigns.
     """
     from .bpp import find_key_links, build_edge_to_sd_index
-    
+
     edge_index = build_edge_to_sd_index(primary_paths)
     key_links_dict = find_key_links(graph, next_hops, edge_index=edge_index)
     
     candidate_tunnels = []
     
-    for (v, d), sd_pairs in key_links_dict.items():
-        if len(next_hops[v][d]) != 1:
-            continue
-        hop = next(iter(next_hops[v][d]))
-        failed_edge = normalize_edge(v, hop)
-        
-        # For each SRLG that contains the failed edge, create a tunnel
-        for srlg_idx, (srlg_edges, q_j) in enumerate(zip(srlgs, srlg_probs)):
-            if failed_edge not in srlg_edges:
+    for v in sorted(graph.nodes()):
+        for d in sorted(next_hops.get(v, {})):
+            if d == v:
                 continue
-            
-            # Repair path avoiding entire SRLG
-            H = graph.copy()
-            for e in srlg_edges:
-                if H.has_edge(*e):
-                    H.remove_edge(*e)
-            
-            repair_path = shortest_path(H, v, d)
-            if not repair_path:
+            hops = next_hops[v][d]
+            if len(hops) != 1:
                 continue
-            
-            # Flows that use this key link AND whose primary path hits this SRLG
-            affected_flows = set()
-            for (s, dst) in sd_pairs:
-                path = primary_paths.get((s, dst), [])
-                if path:
-                    path_edges = {normalize_edge(path[i], path[i+1]) for i in range(len(path)-1)}
-                    if path_edges & srlg_edges:  # primary path hits this SRLG
-                        affected_flows.add((s, dst))
-            
-            if not affected_flows:
+            hop = next(iter(hops))
+            failed_edge = normalize_edge(v, hop)
+            if failed_edge not in key_links_dict:
                 continue
-            
-            # Detour shifts
-            detour_shifts = {}
-            for i in range(len(repair_path) - 1):
-                e_norm = normalize_edge(repair_path[i], repair_path[i + 1])
-                detour_shifts[e_norm] = detour_shifts.get(e_norm, 0.0)
-            
-            # Marginal gain
-            flow_volume = sum(traffic.get((s, d), 0.0) for (s, d) in affected_flows)
-            a_repair = path_availability(H, repair_path)
-            marginal_gain = q_j * flow_volume * a_repair
-            
-            tunnel = SRLGCandidateTunnel(
-                key_link=(v, d),
-                fdn=v,
-                dst=d,
-                failed_srlg=srlg_idx,
-                failed_edges=frozenset(srlg_edges),
-                repair_path=repair_path,
-                flows=affected_flows,
-                srlg_prob=q_j,
-                marginal_gain=marginal_gain,
-                feasible=True,
-                detour_shifts=detour_shifts,
-            )
-            candidate_tunnels.append(tunnel)
+
+            # For each SRLG that contains the failed edge, create a variant
+            for srlg_idx, (srlg_edges, q_j) in enumerate(zip(srlgs, srlg_probs)):
+                if failed_edge not in srlg_edges:
+                    continue
+                
+                # Repair path avoiding entire SRLG
+                H = graph.copy()
+                for e in srlg_edges:
+                    if H.has_edge(*e):
+                        H.remove_edge(*e)
+                
+                repair_path = shortest_path(H, v, d)
+                if not repair_path:
+                    continue
+                
+                # Flows to d that are detected at v and disrupted by this SRLG.
+                affected_flows = set()
+                for (s, dst) in edge_index.get((v, hop), set()):
+                    if dst != d:
+                        continue
+                    path = primary_paths.get((s, dst), [])
+                    if not path:
+                        continue
+                    first_idx = -1
+                    for i in range(len(path) - 1):
+                        if normalize_edge(path[i], path[i + 1]) in srlg_edges:
+                            first_idx = i
+                            break
+                    if first_idx < 0:
+                        continue
+                    if path[first_idx] != v:
+                        continue
+                    if normalize_edge(path[first_idx], path[first_idx + 1]) != failed_edge:
+                        continue
+                    if traffic.get((s, dst), 0.0) <= 0:
+                        continue
+                    affected_flows.add((s, dst))
+                
+                if not affected_flows:
+                    continue
+                
+                flow_volume = float(
+                    sum(traffic.get((s, dst), 0.0) for (s, dst) in affected_flows)
+                )
+                
+                # Detour shifts: the load increment that protecting this key
+                # link adds to every link it touches in this scenario.
+                # Without the tunnel the affected flows are dropped (they
+                # have no LFA alternate for this SRLG), so they carry no
+                # load in the LFC-only state; with the tunnel they use
+                # their primary prefix plus the repair path.
+                detour_shifts = {}
+                for (s, dst) in affected_flows:
+                    volume = traffic.get((s, dst), 0.0)
+                    flow_path = primary_paths.get((s, dst), [])
+                    first_idx = -1
+                    for i in range(len(flow_path) - 1):
+                        if normalize_edge(flow_path[i], flow_path[i + 1]) in srlg_edges:
+                            first_idx = i
+                            break
+                    if first_idx >= 0:
+                        for i in range(first_idx):
+                            e_norm = normalize_edge(flow_path[i], flow_path[i + 1])
+                            detour_shifts[e_norm] = detour_shifts.get(e_norm, 0.0) + volume
+                    for i in range(len(repair_path) - 1):
+                        e_norm = normalize_edge(repair_path[i], repair_path[i + 1])
+                        detour_shifts[e_norm] = detour_shifts.get(e_norm, 0.0) + volume
+                
+                # Marginal gain
+                a_repair = path_availability(H, repair_path)
+                marginal_gain = q_j * flow_volume * a_repair
+                
+                tunnel = SRLGCandidateTunnel(
+                    key_link=failed_edge,   # the protected undirected link
+                    fdn=v,
+                    dst=d,
+                    failed_edge=failed_edge,
+                    failed_srlg=srlg_idx,
+                    failed_edges=frozenset(srlg_edges),
+                    repair_path=repair_path,
+                    flows=affected_flows,
+                    srlg_prob=q_j,
+                    marginal_gain=marginal_gain,
+                    feasible=True,
+                    detour_shifts=detour_shifts,
+                    availability=a_repair,
+                )
+                candidate_tunnels.append(tunnel)
     
     return key_links_dict, candidate_tunnels
 
@@ -457,6 +564,7 @@ def compute_ibf_candidate_tunnels(
             key_link=t.key_link,
             fdn=t.fdn,
             dst=t.dst,
+            failed_edge=t.failed_edge,
             failed_srlg=None,  # IBF uses single-link failures
             failed_edges=frozenset([t.failed_edge]),
             repair_path=t.repair_path,
@@ -465,6 +573,7 @@ def compute_ibf_candidate_tunnels(
             marginal_gain=t.marginal_gain,
             feasible=t.feasible,
             detour_shifts=t.detour_shifts,
+            availability=t.availability,
         ))
     
     return key_links_dict, ibf_tunnels
@@ -478,62 +587,69 @@ def compute_congestion_penalty(
     tunnel: SRLGCandidateTunnel,
     topology: SRLGTopologyData,
     accumulated_shifts: Dict[Tuple[int, int], float],
-    accumulated_probs: Dict[Tuple[int, int], float],
+    accumulated_probs: Optional[Dict[Tuple[int, int], float]] = None,
 ) -> float:
-    """Compute congestion penalty Φ(e) from fluid traffic model.
-    
-    In SRLG/IBF, multiple tunnels can be active simultaneously.
-    The expected load on link k is:
-        E[L_k] = L_0(k) + Σ_τ q_τ * shift_τ(k) * x_τ
-    where q_τ is the probability that tunnel τ is activated.
-    
-    For SRLG: q_τ = srlg_prob of the tunnel's SRLG
-    For IBF: q_τ = failure prob of the link
-    
-    The fluid model assumes traffic is splittable and capacity drops are proportional.
-    The penalty for tunnel τ is:
-        Φ(τ) = Π_{k ∈ P_repair(τ)} min(1, C_k / E[L_k | τ selected])
-    
-    This is a heuristic approximation of the expected delivered traffic fraction.
+    """Fluid delivered fraction of the traffic rerouted by ``tunnel``.
+
+    The *old* implementation multiplied a probability mass
+    (``accumulated_probs``) by the baseline load, which made the factor
+    identically ``1.0`` on every topology and every candidate.  The
+    congestion mechanism was therefore inert in every shipped result.
+
+    The corrected quantity is the fraction of the rerouted traffic that
+    survives fluid proportional derating on the worst-loaded link of the
+    repair path -- exactly the quantity the simulator measures per flow::
+
+        Phi = min_{k in P_repair} min(1, C_k / L_k)
+
+    where ``L_k`` is the failure-conditional baseline load plus the load
+    already committed by the other protected key links of the same scenario
+    plus this tunnel's own detour shift.
+
+    Parameters
+    ----------
+    tunnel : SRLGCandidateTunnel
+        The candidate whose penalty is evaluated.
+    topology : SRLGTopologyData
+        Supplies capacities and the failure-conditional baseline loads.
+    accumulated_shifts : dict
+        Load already committed by other protected key links, per link.
+    accumulated_probs : dict
+        Unused; accepted for backwards compatibility of the call signature.
     """
-    phi = 1.0
-    
-    for i in range(len(tunnel.repair_path) - 1):
-        k_edge = normalize_edge(tunnel.repair_path[i], tunnel.repair_path[i + 1])
-        cap = topology.capacities.get(k_edge, float('inf'))
-        
-        if cap <= 0:
-            continue
-        
-        base_load = topology.baseline_loads.get(k_edge, 0.0)
-        
-        # Expected load from previously selected tunnels
-        expected_prior_load = accumulated_probs.get(k_edge, 0.0)
-        
-        # This tunnel's contribution (activated with its srlg_prob)
-        this_shift = tunnel.detour_shifts.get(k_edge, 0.0)
-        this_prob = tunnel.srlg_prob
-        expected_this_load = this_prob * this_shift
-        
-        total_expected_load = base_load + expected_prior_load + expected_this_load
-        
-        if total_expected_load > cap:
-            phi *= cap / total_expected_load
-    
-    return phi
+    from .selection import RepairVariant, variant_delivered_fraction
+
+    if tunnel.failed_srlg is not None:
+        scenario_id = tunnel.failed_srlg + 1
+    else:
+        scenario_id = _edge_scenario_index(topology, tunnel.failed_edges)
+    variant = RepairVariant(
+        scenario_id=scenario_id,
+        activation_prob=tunnel.srlg_prob,
+        repair_path=list(tunnel.repair_path),
+        flows=set(tunnel.flows),
+        detour_shifts=dict(tunnel.detour_shifts),
+        availability=tunnel.availability,
+    )
+    baseline = topology.scenario_baselines.get(scenario_id, topology.baseline_loads)
+    return variant_delivered_fraction(
+        variant, topology.capacities, baseline, accumulated_shifts
+    )
 
 
 def compute_marginal_gain_with_penalty(
     tunnel: SRLGCandidateTunnel,
     topology: SRLGTopologyData,
     accumulated_shifts: Dict[Tuple[int, int], float],
-    accumulated_probs: Dict[Tuple[int, int], float],
+    accumulated_probs: Optional[Dict[Tuple[int, int], float]] = None,
 ) -> Tuple[float, Dict[Tuple[int, int], float]]:
-    """Compute marginal gain with congestion penalty.
-    
-    Returns (penalized_gain, shifts_dict)
+    """Marginal gain discounted by the congestion penalty.
+
+    Returns ``(penalised_gain, shifts_dict)``.
     """
-    phi = compute_congestion_penalty(tunnel, topology, accumulated_shifts, accumulated_probs)
+    phi = compute_congestion_penalty(
+        tunnel, topology, accumulated_shifts, accumulated_probs
+    )
     penalized_gain = tunnel.marginal_gain * phi
     return penalized_gain, tunnel.detour_shifts
 
@@ -542,68 +658,106 @@ def compute_marginal_gain_with_penalty(
 # SRLG/IBF GREEDY ALGORITHM (ITERATIVE)
 # =============================================================================
 
+def to_selection_candidates_srlg(
+    topology: SRLGTopologyData,
+) -> List["SelectionCandidate"]:
+    """Convert SRLG/IBF candidate tunnels into unified selection candidates.
+
+    One *key link* may be exposed to several SRLGs.  Each exposure becomes a
+    :class:`~src.selection.RepairVariant` of the same candidate, so the
+    decision variable remains "protect this key link", exactly as in the
+    manuscript, while the per-scenario capacity constraints can still
+    distinguish the individual repair paths.
+    """
+    from .selection import RepairVariant, build_candidate
+    from .evaluator import edge_scenario_ids
+
+    scenario_of_edge = edge_scenario_ids(topology.graph)
+
+    grouped: Dict[Tuple[int, int], List[SRLGCandidateTunnel]] = {}
+    for tunnel in topology.srlg_candidate_tunnels:
+        grouped.setdefault(tunnel.key_link, []).append(tunnel)
+
+    candidates: List["SelectionCandidate"] = []
+    for key_link in sorted(grouped):
+        variants = []
+        for tunnel in sorted(
+            grouped[key_link], key=lambda t: (t.failed_srlg if t.failed_srlg is not None else -1, t.fdn, t.dst)
+        ):
+            # Scenario ids follow the simulator: 0 is the no-failure
+            # scenario, SRLG j is scenario j + 1, and a single-link
+            # failure uses the link's own SLF scenario id.
+            if tunnel.failed_srlg is not None:
+                scenario_id = tunnel.failed_srlg + 1
+            else:
+                scenario_id = scenario_of_edge.get(
+                    normalize_edge(*tunnel.failed_edge), 0
+                )
+            variants.append(
+                RepairVariant(
+                    scenario_id=scenario_id,
+                    activation_prob=tunnel.srlg_prob,
+                    repair_path=list(tunnel.repair_path),
+                    flows=set(tunnel.flows),
+                    detour_shifts=dict(tunnel.detour_shifts),
+                    availability=tunnel.availability,
+                )
+            )
+        candidates.append(
+            build_candidate(
+                key_link,
+                variants,
+                topology.traffic,
+                topology.capacities,
+                topology.baseline_loads,
+                topology.scenario_baselines,
+            )
+        )
+    return candidates
+
+
+def _edge_scenario_index(
+    topology: SRLGTopologyData,
+    failed_edges: FrozenSet[Tuple[int, int]],
+) -> int:
+    """Scenario index of a single-link failure (IBF / SLF convention)."""
+    from .evaluator import edge_scenario_ids
+
+    scenario_of_edge = edge_scenario_ids(topology.graph)
+    return min(
+        (scenario_of_edge.get(e, 0) for e in failed_edges),
+        default=0,
+    )
+
+
 def select_cta_hlp_srlg(
     topology: SRLGTopologyData,
     budget: int,
     iterative: bool = True,
+    diagnostics: Optional[Dict[str, Any]] = None,
 ) -> Set[Tuple[int, int]]:
-    """C-TA-HLP for SRLG/IBF model with congestion penalty.
-    
-    Iterative greedy: re-evaluate marginal gains after each selection
-    because capacity coupling makes gains dependent on previous selections.
+    """C-TA-HLP for SRLG/IBF model.
+
+    The greedy maximises the expected rescued traffic subject to the same
+    per-scenario capacity constraints the MIP enforces.  Because the SRLG
+    model couples the repair paths of all key links exposed to the same
+    shared-risk group, the greedy and the exact optimum generally differ.
     """
-    feasible = [t for t in topology.srlg_candidate_tunnels if t.feasible]
-    
-    if not iterative:
-        # Static single-pass
-        tunnels_with_gain = []
-        for t in feasible:
-            # Need topology with accumulated shifts for static eval
-            # Create temporary topology with no accumulated shifts
-            temp_topology = topology
-            temp_topology.accumulated_shifts = {}
-            temp_topology.accumulated_probs = {}
-            gain, _ = compute_marginal_gain_with_penalty(t, temp_topology, {}, {})
-            tunnels_with_gain.append((gain, t.key_link))
-        
-        tunnels_with_gain.sort(key=lambda x: (-x[0], x[1]))
-        return set(kl for _, kl in tunnels_with_gain[:budget])
-    
-    # Iterative greedy
-    protected = set()
-    remaining = list(feasible)
-    
-    # Track accumulated expected shifts and probabilities per edge
-    accumulated_shifts: Dict[Tuple[int, int], float] = {e: 0.0 for e in topology.capacities}
-    accumulated_probs: Dict[Tuple[int, int], float] = {e: 0.0 for e in topology.capacities}
-    
-    while remaining and len(protected) < budget:
-        best_tunnel = None
-        best_gain = float('-inf')
-        best_shifts = {}
-        
-        for tunnel in remaining:
-            gain, shifts = compute_marginal_gain_with_penalty(
-                tunnel, topology, accumulated_shifts, accumulated_probs
-            )
-            if gain > best_gain + 1e-12:
-                best_gain = gain
-                best_tunnel = tunnel
-                best_shifts = shifts
-        
-        if best_tunnel is None or best_gain <= 0:
-            break
-        
-        # Select this tunnel
-        protected.add(best_tunnel.key_link)
-        remaining.remove(best_tunnel)
-        
-        # Update accumulated shifts
-        for k_edge, shift in best_shifts.items():
-            accumulated_shifts[k_edge] = accumulated_shifts.get(k_edge, 0.0) + shift
-            accumulated_probs[k_edge] = accumulated_probs.get(k_edge, 0.0) + best_tunnel.srlg_prob
-    
-    return protected
+    from .selection import greedy_select
+
+    candidates = to_selection_candidates_srlg(topology)
+    result = greedy_select(
+        candidates,
+        budget,
+        topology.capacities,
+        topology.baseline_loads,
+        topology.traffic,
+        topology.scenario_baselines,
+    )
+    if diagnostics is not None:
+        diagnostics["greedy_objective"] = result.objective
+        diagnostics["greedy_phi"] = {f"{v}:{d}": p for (v, d), p in result.phi.items()}
+    return set(result.selected)
 
 
 # =============================================================================
@@ -613,124 +767,45 @@ def select_cta_hlp_srlg(
 def select_optimal_ilp_srlg(
     topology: SRLGTopologyData,
     budget: int,
+    diagnostics: Optional[Dict[str, Any]] = None,
 ) -> Set[Tuple[int, int]]:
-    """MIP for SRLG/IBF model with PER-SCENARIO capacity constraints.
-    
-    For SRLG model:
-      Maximize Σ w_τ x_τ
-      s.t. Σ x_τ ≤ B
-           For each SRLG scenario j and each link k:
-             L_0(k) + Σ_{τ: failed_srlg(τ)=j} shift_τ(k) * x_τ ≤ C_k
-    
-    When SRLG j fails, ALL tunnels with failed_srlg=j are active simultaneously
-    with FULL shifted load (not probability-weighted).
-    
-    For IBF model: exact per-scenario constraints are exponential (2^|E| scenarios).
-    We use expected-load approximation as a relaxation:
-      L_0(k) + Σ q_τ shift_τ(k) x_τ ≤ C_k
+    """Exact 0-1 MIP with per-scenario capacity constraints.
+
+    The formulation is the one of :mod:`src.selection` and is shared with
+    the SLF evaluator, so there is exactly **one** MIP implementation in the
+    repository:
+
+        max   sum_e w_e x_e
+        s.t.  sum_e x_e <= B
+              L_j(k) + sum_{e in K_j} shift_{e,j}(k) x_e <= C_k
+                    for every scenario j and every link k
+
+    ``L_j(k)`` is the failure-conditional baseline load (the load that
+    remains once the flows disrupted by scenario ``j`` have left their
+    primary paths).  The solver runs with ``mip_rel_gap = 0`` so the result
+    is a proven optimum; if it cannot be proven, :class:`MipSolveError` is
+    raised instead of silently returning the greedy solution.
     """
-    try:
-        from scipy.optimize import milp, LinearConstraint, Bounds
-        import numpy as np
-    except ImportError:
-        log.warning("SciPy not available, falling back to greedy")
-        return select_cta_hlp_srlg(topology, budget)
-    
-    feasible_tunnels = [t for t in topology.srlg_candidate_tunnels if t.feasible]
-    n_k = len(feasible_tunnels)
-    if n_k == 0 or budget == 0:
-        return set()
-    
-    target_budget = min(n_k, budget)
-    
-    # Objective: expected traffic gain
-    gains = np.array([t.marginal_gain for t in feasible_tunnels])
-    
-    # Budget constraint
-    A_budget = np.ones((1, n_k))
-    rhs_budget = np.array([target_budget])
-    
-    edges_list = list(topology.capacities.keys())
-    n_e = len(edges_list)
-    
-    if topology.failure_model == "SRLG":
-        # PER-SCENARIO capacity constraints for SRLG
-        # One constraint per (SRLG scenario, link) pair
-        srlg_indices = sorted(set(t.failed_srlg for t in feasible_tunnels if t.failed_srlg is not None))
-        
-        # Build constraint matrix: rows = (srlg_j, link_k), cols = tunnels
-        constraint_rows = []
-        constraint_rhs = []
-        
-        for srlg_idx in srlg_indices:
-            # Tunnels belonging to this SRLG
-            tunnels_in_srlg = [i for i, t in enumerate(feasible_tunnels) if t.failed_srlg == srlg_idx]
-            if not tunnels_in_srlg:
-                continue
-            
-            for k_idx, k_edge in enumerate(edges_list):
-                cap = topology.capacities[k_edge]
-                base = topology.baseline_loads.get(k_edge, 0.0)
-                rhs = max(0.0, cap - base)
-                
-                row = np.zeros(n_k)
-                for i in tunnels_in_srlg:
-                    tunnel = feasible_tunnels[i]
-                    if k_edge in tunnel.detour_shifts:
-                        row[i] = tunnel.detour_shifts[k_edge]  # FULL shift, not probability-weighted
-                
-                if np.any(row > 0):
-                    constraint_rows.append(row)
-                    constraint_rhs.append(rhs)
-        
-        if constraint_rows:
-            A_cap = np.array(constraint_rows)
-            rhs_cap = np.array(constraint_rhs)
-            
-            A = np.vstack([A_budget, A_cap])
-            lb = np.zeros(1 + len(constraint_rows))
-            ub = np.concatenate([rhs_budget, rhs_cap])
-        else:
-            A = A_budget
-            lb = np.zeros(1)
-            ub = rhs_budget
-            
-    else:
-        # IBF: use expected-load approximation (exact per-scenario is exponential)
-        A_cap = np.zeros((n_e, n_k))
-        rhs_cap = np.zeros(n_e)
-        
-        for j, k_edge in enumerate(edges_list):
-            cap = topology.capacities[k_edge]
-            base = topology.baseline_loads.get(k_edge, 0.0)
-            rhs_cap[j] = max(0.0, cap - base)
-            
-            for i, tunnel in enumerate(feasible_tunnels):
-                if k_edge in tunnel.detour_shifts:
-                    A_cap[j, i] = tunnel.srlg_prob * tunnel.detour_shifts[k_edge]
-        
-        if n_e > 0:
-            A = np.vstack([A_budget, A_cap])
-            lb = np.zeros(1 + n_e)
-            ub = np.concatenate([rhs_budget, rhs_cap])
-        else:
-            A = A_budget
-            lb = np.zeros(1)
-            ub = rhs_budget
-    
-    res = milp(
-        c=-gains,
-        integrality=np.ones(n_k),
-        bounds=Bounds(0, 1),
-        constraints=LinearConstraint(A, lb, ub),
+    from .selection import mip_select
+
+    candidates = to_selection_candidates_srlg(topology)
+    result = mip_select(
+        candidates,
+        budget,
+        topology.capacities,
+        topology.baseline_loads,
+        topology.traffic,
+        topology.scenario_baselines,
     )
-    
-    if res.success and res.x is not None:
-        selected = [feasible_tunnels[i].key_link for i in range(n_k) if res.x[i] > 0.5]
-        return set(selected)
-    else:
-        log.warning(f"SRLG MIP failed (status={res.status}), falling back to greedy")
-        return select_cta_hlp_srlg(topology, budget)
+    if diagnostics is not None:
+        diagnostics["mip_status"] = result.status
+        diagnostics["mip_message"] = result.message
+        diagnostics["mip_gap"] = result.mip_gap
+        diagnostics["mip_objective"] = result.objective
+        diagnostics["mip_rows"] = result.n_rows
+        diagnostics["mip_cols"] = result.n_cols
+        diagnostics["mip_solve_time_s"] = result.solve_time_s
+    return set(result.selected)
 
 
 # =============================================================================
@@ -786,32 +861,108 @@ def get_forwarding_path_srlg(
             if not sub_edges & scenario.failed_edges:
                 return path_to_fdn + sub_path[1:]
     
-    # Stage 2: BPP tunnel for this SRLG
-    # Need tunnel with key_link=(fdn, dst) AND failed_srlg matching scenario
-    if scenario.failed_srlg is not None:
-        for tunnel in topology.srlg_candidate_tunnels:
-            if (tunnel.key_link == (fdn, dst) and 
-                tunnel.failed_srlg == scenario.failed_srlg and
-                tunnel.key_link in selected_tunnels):
-                path_to_fdn = primary[:primary.index(fdn) + 1]
-                repair_edges = {normalize_edge(tunnel.repair_path[i], tunnel.repair_path[i+1]) 
-                               for i in range(len(tunnel.repair_path)-1)}
-                if not repair_edges & scenario.failed_edges:
-                    return path_to_fdn + tunnel.repair_path[1:]
-    else:
-        # IBF model: match by failed_edge
-        for tunnel in topology.srlg_candidate_tunnels:
-            if (tunnel.key_link == (fdn, dst) and 
-                failed_edge in tunnel.failed_edges and
-                tunnel.key_link in selected_tunnels):
-                path_to_fdn = primary[:primary.index(fdn) + 1]
-                repair_edges = {normalize_edge(tunnel.repair_path[i], tunnel.repair_path[i+1]) 
-                               for i in range(len(tunnel.repair_path)-1)}
-                if not repair_edges & scenario.failed_edges:
-                    return path_to_fdn + tunnel.repair_path[1:]
+    # Stage 2: BPP tunnel for this SRLG.
+    # The protected link is the undirected edge {fdn, B_fdn(dst)}; the
+    # matching variant is the one whose FDN, destination and SRLG agree.
+    if failed_edge in selected_tunnels:
+        if scenario.failed_srlg is not None:
+            for tunnel in topology.srlg_candidate_tunnels:
+                if (
+                    tunnel.fdn == fdn
+                    and tunnel.dst == dst
+                    and tunnel.failed_srlg == scenario.failed_srlg
+                    and tunnel.failed_edge == failed_edge
+                ):
+                    path_to_fdn = primary[:primary.index(fdn) + 1]
+                    repair_edges = {normalize_edge(tunnel.repair_path[i], tunnel.repair_path[i+1]) 
+                                   for i in range(len(tunnel.repair_path)-1)}
+                    if not repair_edges & scenario.failed_edges:
+                        return path_to_fdn + tunnel.repair_path[1:]
+        else:
+            # IBF model: match by failed_edge
+            for tunnel in topology.srlg_candidate_tunnels:
+                if (
+                    tunnel.fdn == fdn
+                    and tunnel.dst == dst
+                    and failed_edge in tunnel.failed_edges
+                ):
+                    path_to_fdn = primary[:primary.index(fdn) + 1]
+                    repair_edges = {normalize_edge(tunnel.repair_path[i], tunnel.repair_path[i+1]) 
+                                   for i in range(len(tunnel.repair_path)-1)}
+                    if not repair_edges & scenario.failed_edges:
+                        return path_to_fdn + tunnel.repair_path[1:]
     
     return None
 
+
+# =============================================================================
+# SRLG/IBF FAILURE-CONDITIONAL BASELINE (LFC-ONLY STATE)
+# =============================================================================
+
+def compute_lfc_only_scenario_loads_srlg(
+    graph: nx.Graph,
+    traffic: Dict[Tuple[int, int], float],
+    primary_paths: Dict[Tuple[int, int], List[int]],
+    next_hops: Dict[int, Dict[int, Set[int]]],
+    scenarios: List[SRLGScenario],
+) -> Dict[int, Dict[Tuple[int, int], float]]:
+    """Load on every link in every SRLG/IBF scenario **without any tunnel**.
+
+    This is the failure-conditional baseline ``L_j(k)`` of the capacity
+    model, computed with the same forwarding logic as the simulator (see
+    :func:`src.evaluator.compute_lfc_only_scenario_loads`).
+    """
+    loads_by_scenario: Dict[int, Dict[Tuple[int, int], float]] = {}
+    for scenario in scenarios:
+        loads = {normalize_edge(u, v): 0.0 for u, v in graph.edges()}
+        for (src, dst), volume in traffic.items():
+            if volume <= 0:
+                continue
+            primary = primary_paths.get((src, dst))
+            if not primary or len(primary) < 2:
+                continue
+
+            failed_index = -1
+            for i in range(len(primary) - 1):
+                if normalize_edge(primary[i], primary[i + 1]) in scenario.failed_edges:
+                    failed_index = i
+                    break
+
+            if failed_index < 0:
+                path = primary
+            else:
+                fdn = primary[failed_index]
+                lfa_alternates = next_hops.get(fdn, {}).get(dst, set())
+                valid_lfas = [
+                    nh for nh in sorted(lfa_alternates)
+                    if normalize_edge(fdn, nh) not in scenario.failed_edges
+                ]
+                path_to_fdn = primary[:primary.index(fdn) + 1]
+                path = None
+                for lfa_nh in valid_lfas:
+                    if lfa_nh == dst:
+                        path = path_to_fdn + [dst]
+                        break
+                    sub_path = shortest_path(graph, lfa_nh, dst)
+                    if sub_path:
+                        sub_edges = {
+                            normalize_edge(sub_path[i], sub_path[i + 1])
+                            for i in range(len(sub_path) - 1)
+                        }
+                        if not sub_edges & scenario.failed_edges:
+                            path = path_to_fdn + sub_path[1:]
+                            break
+                if path is None:
+                    # Dropped: contributes no load in the LFC-only state.
+                    continue
+
+            for i in range(len(path) - 1):
+                edge = normalize_edge(path[i], path[i + 1])
+                if edge in loads:
+                    loads[edge] += volume
+
+        loads_by_scenario[scenario.scenario_id] = loads
+    return loads_by_scenario
 
 # =============================================================================
 # SRLG/IBF ESTIMAND COMPUTATION
@@ -1036,37 +1187,60 @@ def build_srlg_topology_data(
     srlg_probs: List[float],
     failure_model: str = "SRLG",
 ) -> SRLGTopologyData:
-    """Build topology data for SRLG/IBF model."""
+    """Build topology data for SRLG/IBF model.
+
+    The construction mirrors the SLF builder:
+
+    1. the failure scenarios are enumerated first, because the
+       *failure-conditional baseline* ``L_j`` (the link loads of the
+       LFC-only state) is needed before any candidate can be checked;
+    2. the candidates are built, each carrying its per-scenario load
+       increment;
+    3. every candidate is checked against ``L_j + shift <= C``.
+    """
     log.info(f"Building {failure_model} topology data for {name}...")
     
     next_hops = compute_all_next_hops(graph)
     primary_paths = compute_primary_paths_all_pairs(graph)
     baseline_loads = compute_baseline_loads(graph, primary_paths, traffic)
     
+    # 1. Scenarios and the failure-conditional (LFC-only) baselines.
+    if failure_model == "SRLG":
+        scenarios = enumerate_srlg_scenarios(graph, srlgs, srlg_probs, [])
+    elif failure_model == "IBF":
+        scenarios = enumerate_ibf_scenarios(graph, [])
+    else:
+        raise ValueError(f"Unknown failure model: {failure_model}")
+    
+    scenario_baselines = compute_lfc_only_scenario_loads_srlg(
+        graph, traffic, primary_paths, next_hops, scenarios
+    )
+    
+    # 2. Candidates.
     if failure_model == "SRLG":
         key_links_dict, candidate_tunnels = compute_srlg_candidate_tunnels(
             graph, next_hops, primary_paths, traffic, srlgs, srlg_probs
         )
-    elif failure_model == "IBF":
+    else:
         key_links_dict, candidate_tunnels = compute_ibf_candidate_tunnels(
             graph, next_hops, primary_paths, traffic
         )
-    else:
-        raise ValueError(f"Unknown failure model: {failure_model}")
     
-    # Check per-scenario feasibility for SRLG
-    # A tunnel is feasible if, when its SRLG fails, ALL selected tunnels for that SRLG fit
-    # For now, use single-tunnel feasibility (will be refined by MIP)
+    # 3. Per-scenario feasibility check.
+    scenario_of_edge = edge_scenario_ids(graph)
     for tunnel in candidate_tunnels:
-        tunnel.feasible = check_tunnel_feasibility(tunnel, graph, baseline_loads)
+        if tunnel.failed_srlg is not None:
+            scenario_id = tunnel.failed_srlg + 1
+        else:
+            scenario_id = scenario_of_edge.get(
+                normalize_edge(*tunnel.failed_edge), 0
+            )
+        tunnel.feasible = check_tunnel_feasibility(
+            tunnel, graph, scenario_baselines.get(scenario_id, baseline_loads)
+        )
     
     feasible_count = sum(1 for t in candidate_tunnels if t.feasible)
     log.info(f"  {len(candidate_tunnels)} candidate tunnels, {feasible_count} feasible")
-    
-    if failure_model == "SRLG":
-        scenarios = enumerate_srlg_scenarios(graph, srlgs, srlg_probs, candidate_tunnels)
-    else:
-        scenarios = enumerate_ibf_scenarios(graph, candidate_tunnels)
     
     log.info(f"  {len(scenarios)} {failure_model} scenarios (including no-failure)")
     
@@ -1085,6 +1259,7 @@ def build_srlg_topology_data(
         scenarios=scenarios,  # SLF format for compatibility
         capacities=capacities,
         failure_probs=failure_probs,
+        scenario_baselines=scenario_baselines,
         srlgs=srlgs,
         srlg_probs=srlg_probs,
         srlg_scenarios=scenarios,
@@ -1101,61 +1276,106 @@ def select_hlp_2020_srlg(
     topology: SRLGTopologyData, 
     budget: int,
 ) -> Set[Tuple[int, int]]:
-    """Original HLP: topological marginal gain (unweighted) for SRLG.
-    
-    For SRLG, Δ(e) = q_j * Σ 1 * A(P_repair) = q_j * |flows| * A(P_repair)
+    """Original HLP (2020): topological marginal gain, budget-truncated.
+
+    For the SRLG model the marginal gain of a key link is
+
+        ``Delta(e) = sum_j q_j * |F(e,j)| * A(P_repair(e,j))``
+
+    i.e. every rescued origin-destination pair counts once regardless of
+    its demand.  The baseline is traffic-oblivious and capacity-oblivious,
+    exactly as in the base paper, and it is truncated at the tunnel budget
+    ``B`` (the base paper instead stops at a network-availability target
+    ``R``, which is an input that is swept in its evaluation).
     """
-    tunnels_with_gain = []
-    for tunnel in topology.srlg_candidate_tunnels:
-        if not tunnel.feasible:
-            continue
-        # A(repair) - compute on graph without failed SRLG
-        H = topology.graph.copy()
-        for e in tunnel.failed_edges:
-            if H.has_edge(*e):
-                H.remove_edge(*e)
-        a_repair = path_availability(H, tunnel.repair_path)
-        
-        num_flows = len(tunnel.flows)
-        topo_gain = tunnel.srlg_prob * num_flows * a_repair
-        tunnels_with_gain.append((topo_gain, tunnel.key_link))
-    
-    tunnels_with_gain.sort(key=lambda x: (-x[0], x[1]))
-    return set(kl for _, kl in tunnels_with_gain[:budget])
+    from .selection import candidate_count_weight
+
+    candidates = to_selection_candidates_srlg(topology)
+    scored = [
+        (candidate_count_weight(candidate), candidate.key_link)
+        for candidate in candidates
+    ]
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return {key_link for _, key_link in scored[:budget]}
 
 
 def select_max_traffic_srlg(
     topology: SRLGTopologyData, 
     budget: int,
 ) -> Set[Tuple[int, int]]:
-    """Max-Traffic: greedy by raw traffic volume, IGNORING capacity."""
-    tunnels_with_gain = []
-    for tunnel in topology.srlg_candidate_tunnels:
-        H = topology.graph.copy()
-        for e in tunnel.failed_edges:
-            if H.has_edge(*e):
-                H.remove_edge(*e)
-        a_repair = path_availability(H, tunnel.repair_path)
-        flow_volume = sum(topology.traffic.get((s, d), 0.0) for (s, d) in tunnel.flows)
-        gain = tunnel.srlg_prob * flow_volume * a_repair
-        tunnels_with_gain.append((gain, tunnel.key_link))
-    
-    tunnels_with_gain.sort(key=lambda x: (-x[0], x[1]))
-    return set(kl for _, kl in tunnels_with_gain[:budget])
+    """Max-Traffic: greedy by raw traffic volume, **ignoring capacity**.
+
+    The ablation that isolates the contribution of the capacity model: the
+    ranking uses the expected rescued volume and neither checks nor models
+    the per-scenario capacity constraints.
+    """
+    from .selection import candidate_volume_weight
+
+    candidates = to_selection_candidates_srlg(topology)
+    scored = [
+        (candidate_volume_weight(candidate, topology.traffic), candidate.key_link)
+        for candidate in candidates
+    ]
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return {key_link for _, key_link in scored[:budget]}
 
 
 # select_cta_hlp_srlg and select_optimal_ilp_srlg are defined above
 
 
+def select_max_traffic_cap_srlg(
+    topology: SRLGTopologyData,
+    budget: int,
+) -> Set[Tuple[int, int]]:
+    """Max-Traffic restricted to individually capacity-feasible candidates.
+
+    This ablation isolates the contribution of the **per-scenario joint
+    coupling**: the ranking is the same traffic-aware ranking as
+    :func:`select_max_traffic_srlg`, but only candidates that fit into the
+    capacity on their own are eligible.  The joint constraint -- several
+    protected key links of the *same* failure scenario sharing a
+    bottleneck -- is not modelled.
+    """
+    from .selection import candidate_volume_weight
+
+    candidates = to_selection_candidates_srlg(topology)
+    scored = [
+        (candidate_volume_weight(candidate, topology.traffic), candidate.key_link)
+        for candidate in candidates
+        if candidate.feasible
+    ]
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return {key_link for _, key_link in scored[:budget]}
+
+
 SRLG_BASELINE_SELECTORS = {
-    "LFC_Only": lambda t, b: set(),
-    "Random": lambda t, b, s=42: select_random(t, b, s),
-    "HLP_2020": select_hlp_2020_srlg,
-    "Max_Traffic": select_max_traffic_srlg,
-    "C_TA_HLP": lambda t, b: select_cta_hlp_srlg(t, b, iterative=True),
-    "C_TA_HLP_Static": lambda t, b: select_cta_hlp_srlg(t, b, iterative=False),
-    "Optimal_ILP": select_optimal_ilp_srlg,
+    "LFC_Only": lambda t, b, **kw: set(),
+    "Random": lambda t, b, seed=42, **kw: select_random_srlg(t, b, seed),
+    "HLP_2020": lambda t, b, **kw: select_hlp_2020_srlg(t, b),
+    "Max_Traffic": lambda t, b, **kw: select_max_traffic_srlg(t, b),
+    "Max_Traffic_Cap": lambda t, b, **kw: select_max_traffic_cap_srlg(t, b),
+    "C_TA_HLP": lambda t, b, **kw: select_cta_hlp_srlg(t, b, diagnostics=kw.get("diagnostics")),
+    "C_TA_HLP_Static": lambda t, b, **kw: select_cta_hlp_srlg(t, b, diagnostics=kw.get("diagnostics")),
+    "Optimal_ILP": lambda t, b, **kw: select_optimal_ilp_srlg(t, b, diagnostics=kw.get("diagnostics")),
 }
+
+
+def select_random_srlg(
+    topology: SRLGTopologyData,
+    budget: int,
+    seed: int = 42,
+) -> Set[Tuple[int, int]]:
+    """Random selection of ``budget`` protected key links (SRLG model).
+
+    The sample is drawn uniformly from the whole candidate pool, so the
+    baseline is neither traffic- nor capacity-aware.  It protects the same
+    number of *key links* as every other method for the same budget.
+    """
+    candidates = to_selection_candidates_srlg(topology)
+    key_links = sorted(c.key_link for c in candidates)
+    rng = random.Random(seed)
+    rng.shuffle(key_links)
+    return set(key_links[:budget])
 
 
 # =============================================================================
@@ -1174,7 +1394,7 @@ def run_single_experiment_srlg(
     failure_model: str = "SRLG",
 ) -> Dict[str, Any]:
     """Run one SRLG/IBF experiment."""
-    base_seed = config.seed + hash(topology_name) % 10000
+    base_seed = config.seed + stable_seed(topology_name)
     graph, base_traffic = load_topology_with_traffic(topology_name, seed=base_seed)
     
     if traffic_perturbation_seed is not None:
@@ -1200,11 +1420,12 @@ def run_single_experiment_srlg(
     
     # Select tunnels
     selector = selectors[baseline_name]
+    diagnostics: Dict[str, Any] = {}
     if baseline_name == "Random":
-        select_seed = config.crn_seed + hash((baseline_name, budget, replicate_idx)) % 10000
-        selected_tunnels = selector(topology, budget, select_seed)
+        select_seed = config.crn_seed + stable_seed(baseline_name, budget, replicate_idx)
+        selected_tunnels = selector(topology, budget, seed=select_seed)
     else:
-        selected_tunnels = selector(topology, budget)
+        selected_tunnels = selector(topology, budget, diagnostics=diagnostics)
     
     # Compute estimands
     estimand_results = compute_estimands_srlg(topology, selected_tunnels, config.estimands)
@@ -1218,7 +1439,9 @@ def run_single_experiment_srlg(
         "protected_links": sorted(selected_tunnels),
         "traffic_total": sum(traffic.values()),
         "failure_model": failure_model,
+        "dataset_source": graph.graph.get("demand_source", "unknown"),
     }
+    result.update(diagnostics)
     
     for estimand, sim_res in estimand_results.items():
         prefix = f"{estimand}_"

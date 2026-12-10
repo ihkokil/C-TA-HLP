@@ -5,7 +5,8 @@ This script runs comprehensive experiments with:
   Note: Real Rocketfuel .cch/.edgelist files from CAIDA are not included. Pipeline falls back to
   reproducible synthetic BA graphs. For exact structural reproduction, place Rocketfuel files in data/rocketfuel/.
 - Multiple independent replicates (≥5) for statistical significance
-- Paired one-sided t-tests between HLP and TA-HLP with Bonferroni correction
+- Paired two-sided t-tests between HLP and TA-HLP with Bonferroni, Holm and
+  Benjamini-Hochberg correction over the full comparison family
 - Effect size calculations (Cohen's d) and 95% CIs
 - Ablation studies (randomized traffic weights, uniform traffic)
 - Verification of "never underperforms" claim across all raw cells
@@ -42,14 +43,17 @@ log = get_logger("stat_exp")
 # ============================================================
 # Prespecified Statistical Protocol
 # ============================================================
-# HYPOTHESIS (one-sided, prespecified):
-# H0: TA-HLP traffic availability <= HLP traffic availability
-# H1: TA-HLP traffic availability > HLP traffic availability
-# Test: paired one-sided t-test across replicates
+# HYPOTHESIS (two-sided, prespecified):
+# H0: the traffic availability of TA-HLP equals that of HLP
+# H1: the traffic availability of TA-HLP differs from that of HLP
+# Test: paired two-sided t-test across replicates
 # Alpha: 0.05
-# Correction: Bonferroni across (topologies × budgets × metrics) comparisons
+# Correction: Bonferroni, Holm and Benjamini-Hochberg across the
+#            (topologies x budgets x metrics) comparisons of the family
 # Effect size: Cohen's d for paired samples
 # CI: 95% CI for difference using t-distribution
+# The non-inferiority check is a separate, explicitly one-sided test of
+# H0: diff <= -margin against H1: diff > -margin.
 # ============================================================
 
 # Rocketfuel topologies matching Geng et al. 2020 Table 3 (synthetic size-matched)
@@ -189,6 +193,8 @@ class StatisticalComparison:
     noninferiority_margin: float = 0.0
     noninferiority_p: float = 1.0
     non_inferior: bool = False
+    family_size: int = 0
+    multiplicity_correction: str = "bonferroni+holm+bh"
 
 
 
@@ -383,28 +389,50 @@ def run_experiment(
 
 
 def _holm_adjust(p_values: List[float]) -> List[float]:
-    """Holm step-down adjusted p-values (family-wise error control)."""
-    m = len(p_values)
-    order = sorted(range(m), key=lambda i: p_values[i])
-    adjusted = [1.0] * m
+    """Holm step-down adjusted p-values (family-wise error control).
+
+    ``NaN`` p-values are excluded from the family and stay ``NaN`` in the
+    output; ranking them as if they were the smallest value would produce
+    adjusted p-values below the raw ones, which is impossible.
+    """
+    p = np.asarray(p_values, dtype=float)
+    finite = np.isfinite(p)
+    out = np.full(p.shape, np.nan)
+    m = int(finite.sum())
+    if m == 0:
+        return list(out)
+    idx = np.flatnonzero(finite)
+    order = idx[np.argsort(p[idx])]
     running = 0.0
-    for rank, idx in enumerate(order):
-        running = max(running, min(1.0, (m - rank) * p_values[idx]))
-        adjusted[idx] = running
-    return adjusted
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (m - rank) * p[i]))
+        out[i] = running
+    return list(out)
 
 
 def _bh_adjust(p_values: List[float]) -> List[float]:
-    """Benjamini-Hochberg adjusted p-values (FDR control)."""
-    m = len(p_values)
-    order = sorted(range(m), key=lambda i: p_values[i])
-    adjusted = [1.0] * m
+    """Benjamini-Hochberg adjusted p-values (FDR control).
+
+    ``NaN`` p-values are excluded from the ranking and stay ``NaN`` in the
+    output.  The previous implementation ranked ``NaN`` as if it were the
+    smallest value, which produced adjusted p-values that were *smaller*
+    than the raw ones -- an impossibility that silently manufactured
+    significance.
+    """
+    p = np.asarray(p_values, dtype=float)
+    finite = np.isfinite(p)
+    out = np.full(p.shape, np.nan)
+    m = int(finite.sum())
+    if m == 0:
+        return list(out)
+    idx = np.flatnonzero(finite)
+    order = idx[np.argsort(p[idx])]
     running = 1.0
     for rank in range(m - 1, -1, -1):
-        idx = order[rank]
-        running = min(running, min(1.0, m * p_values[idx] / (rank + 1)))
-        adjusted[idx] = running
-    return adjusted
+        i = order[rank]
+        running = min(running, min(1.0, m * p[i] / (rank + 1)))
+        out[i] = running
+    return list(out)
 
 
 def compute_statistics(
@@ -464,14 +492,16 @@ def compute_statistics(
                 ta_vals = sub[sub["method"] == "TA-HLP (Proposed)"][metric].values
                 
                 if len(hlp_vals) >= 2 and len(ta_vals) >= 2 and len(hlp_vals) == len(ta_vals):
-                    t_stat, p_val = stats.ttest_rel(ta_vals, hlp_vals, alternative='greater')
+                    # The manuscript's hypothesis is a *difference* between two
+                    # methods, so the test is two-sided.
+                    t_stat, p_val = stats.ttest_rel(ta_vals, hlp_vals, alternative='two-sided')
 
                     diff = ta_vals - hlp_vals
                     if np.all(np.abs(diff) < 1e-12):
                         w_stat, p_val_w = 0.0, 1.0
                     else:
                         try:
-                            res_w = stats.wilcoxon(ta_vals, hlp_vals, alternative='greater')
+                            res_w = stats.wilcoxon(ta_vals, hlp_vals, alternative='two-sided')
                             w_stat, p_val_w = float(res_w.statistic), float(res_w.pvalue)
                         except Exception:
                             w_stat, p_val_w = 0.0, 1.0
@@ -518,20 +548,31 @@ def compute_statistics(
                         non_inferior=bool(ni_p < 0.05 and ci_low > -noninferiority_margin),
                     ))
 
-    # Multiple-testing adjustments across the full family.
-    n_comparisons = len(comparisons)
-    if n_comparisons:
-        raw_p = [c.p_value for c in comparisons]
+    # Multiple-testing adjustments across the full family.  Only the finite
+    # p-values belong to the family; a NaN p-value (e.g. a degenerate sample)
+    # is neither ranked nor counted.
+    raw_p = [c.p_value for c in comparisons]
+    finite_p = [p for p in raw_p if np.isfinite(p)]
+    n_comparisons = len(finite_p)
+    if comparisons:
         holm = _holm_adjust(raw_p)
         bh = _bh_adjust(raw_p)
         for c, p_holm, p_bh in zip(comparisons, holm, bh):
-            c.p_value_bonferroni = min(1.0, c.p_value * n_comparisons)
+            if np.isfinite(c.p_value) and n_comparisons:
+                c.p_value_bonferroni = min(1.0, c.p_value * n_comparisons)
+            else:
+                c.p_value_bonferroni = float("nan")
             c.p_value_holm = p_holm
             c.p_value_bh = p_bh
-            c.wilcoxon_p_bonferroni = min(1.0, c.wilcoxon_p * n_comparisons)
-            c.significant_bonferroni = c.p_value_bonferroni < 0.05
-            c.significant_holm = p_holm < 0.05
-            c.significant_bh = p_bh < 0.05
+            c.wilcoxon_p_bonferroni = (
+                min(1.0, c.wilcoxon_p * n_comparisons)
+                if np.isfinite(c.wilcoxon_p) and n_comparisons else float("nan")
+            )
+            c.significant_bonferroni = bool(c.p_value_bonferroni < 0.05)
+            c.significant_holm = bool(p_holm < 0.05)
+            c.significant_bh = bool(p_bh < 0.05)
+            c.family_size = n_comparisons
+            c.multiplicity_correction = "bonferroni+holm+bh"
     
     # Verify "TA-HLP never underperforms HLP" claim across ALL raw cells.
     never_underperforms = []
@@ -618,7 +659,7 @@ def save_results(
 def print_statistical_summary(comparisons: List[StatisticalComparison], never_underperforms: List[NeverUnderperformsCheck]) -> None:
     """Print formatted statistical comparison results."""
     print("\n" + "=" * 135)
-    print("STATISTICAL COMPARISONS: C-TA-HLP vs HLP (Original) -- paired one-sided tests")
+    print("STATISTICAL COMPARISONS: C-TA-HLP vs HLP (Original) -- paired two-sided tests")
     print("=" * 135)
     print(
         f"{'Topology':<12} {'Budget':>5} {'Metric':<18} {'Delta':>10} "
@@ -637,12 +678,15 @@ def print_statistical_summary(comparisons: List[StatisticalComparison], never_un
         )
 
     total = len(comparisons)
+    family_size = comparisons[0].family_size if comparisons else 0
+    corrections = comparisons[0].multiplicity_correction if comparisons else "bonferroni+holm+bh"
     sig_05 = sum(1 for c in comparisons if c.significant_at_05)
     sig_bonf = sum(1 for c in comparisons if c.significant_bonferroni)
     sig_holm = sum(1 for c in comparisons if c.significant_holm)
     sig_bh = sum(1 for c in comparisons if c.significant_bh)
     ni_count = sum(1 for c in comparisons if c.non_inferior)
-    print(f"\nFamily size: {total} topology-budget-metric comparisons")
+    print(f"\nFamily size: {family_size} topology-budget-metric comparisons")
+    print(f"Multiplicity correction: {corrections} (two-sided paired tests)")
     print(f"Significant at alpha=0.05 (uncorrected): {sig_05}/{total}")
     print(f"Significant after Bonferroni: {sig_bonf}/{total}")
     print(f"Significant after Holm:       {sig_holm}/{total}")

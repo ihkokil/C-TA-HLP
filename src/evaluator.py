@@ -39,7 +39,7 @@ from .shortest_path import dijkstra, shortest_path, shortest_path_in_graph_minus
 from .lfc import compute_lfc_next_hops
 from .path_construction import build_primary_paths, detect_failure_point
 from .availability import path_availability
-from .utils import normalize_edge, get_logger
+from .utils import normalize_edge, get_logger, stable_seed
 
 log = get_logger("evaluator")
 
@@ -60,16 +60,23 @@ class FailureScenario:
 
 @dataclass
 class CandidateTunnel:
-    """A candidate backup tunnel for a key link (v, d)."""
-    key_link: Tuple[int, int]          # (v, d) - the key link being protected
+    """A candidate backup tunnel for a protected key link.
+
+    ``key_link`` is the **undirected** protected link ``{v, B_v(d)}`` -- the
+    unit the tunnel budget counts.  ``fdn`` and ``dst`` identify the
+    directed key link whose repair path this tunnel realises.
+    """
+    key_link: Tuple[int, int]          # protected undirected link {v, B_v(d)}
     fdn: int                           # = v (failure-detecting node)
     dst: int                           # = d (destination)
     failed_edge: Tuple[int, int]       # physical edge (v, B_v(d)) that fails
     repair_path: List[int]             # node list from fdn to dst in G \ {failed_edge}
-    flows: Set[Tuple[int, int]]        # (src,dst) whose primary path uses this key link
-    marginal_gain: float = 0.0         # w_τ = p_e * Σ T(s,d)
+    flows: Set[Tuple[int, int]]        # (src,dst) rescued by this tunnel
+    marginal_gain: float = 0.0         # w_τ = p_e * Σ T(s,d) * A(P_repair)
     feasible: bool = True              # capacity check passed
     detour_shifts: Dict[Tuple[int, int], float] = field(default_factory=dict)  # edge -> shifted volume
+    availability: float = 1.0          # A(P_repair) on the punctured graph
+    activation_prob: float = 0.01      # p_e, the probability that the tunnel is used
 
 
 @dataclass
@@ -86,6 +93,9 @@ class TopologyData:
     scenarios: List[FailureScenario]
     capacities: Dict[Tuple[int, int], float]
     failure_probs: Dict[Tuple[int, int], float]
+    #: scenario id -> failure-conditional baseline load (the load that
+    #: remains once the disrupted flows have left their primary paths).
+    scenario_baselines: Dict[int, Dict[Tuple[int, int], float]] = field(default_factory=dict)
 
 
 @dataclass
@@ -137,52 +147,205 @@ class ExperimentConfig:
 # TOPOLOGY LOADING & PRECOMPUTATION
 # =============================================================================
 
+#: Cache of precomputed topology data.  Building the data structure is by
+#: far the most expensive part of an evaluation (all-pairs shortest paths,
+#: LFC next-hop sets and the per-scenario LFC-only load vectors), while a
+#: campaign evaluates many baselines and budgets on the *same* topology.
+#: The cache is keyed by the topology name, the seed, the capacity headroom
+#: and a fingerprint of the demand matrix, so two runs with the same
+#: configuration reuse the same object and two different demand matrices
+#: never collide.
+_TOPOLOGY_CACHE: Dict[Tuple, "TopologyData"] = {}
+
+
+def _traffic_fingerprint(traffic: Dict[Tuple[int, int], float]) -> str:
+    """Stable fingerprint of a demand matrix (used as a cache key)."""
+    import hashlib
+
+    digest = hashlib.blake2b(digest_size=16)
+    for (s, d), volume in sorted(traffic.items()):
+        digest.update(f"{s}:{d}:{volume:.9f};".encode("utf-8"))
+    return digest.hexdigest()
+
+
+def _graph_fingerprint(graph: nx.Graph) -> str:
+    """Stable fingerprint of the graph and its link attributes."""
+    import hashlib
+
+    digest = hashlib.blake2b(digest_size=16)
+    digest.update(f"{graph.number_of_nodes()}:{graph.number_of_edges()};".encode("utf-8"))
+    for u, v in sorted(graph.edges()):
+        data = graph[u][v]
+        digest.update(
+            f"{u}:{v}:{data.get('prob_fail', 0.0):.9f}:{data.get('capacity', 0.0):.9f};"
+            .encode("utf-8")
+        )
+    return digest.hexdigest()
+
+
+def get_topology_data(
+    topology_name: str,
+    graph: nx.Graph,
+    traffic: Dict[Tuple[int, int], float],
+) -> TopologyData:
+    """Build (or reuse) the precomputed topology data of a demand matrix."""
+    key = (
+        topology_name,
+        _graph_fingerprint(graph),
+        _traffic_fingerprint(traffic),
+    )
+    cached = _TOPOLOGY_CACHE.get(key)
+    if cached is not None:
+        return cached
+
+    topology = build_topology_data(graph, traffic, topology_name)
+    _TOPOLOGY_CACHE[key] = topology
+    return topology
+
+
+def clear_topology_cache() -> None:
+    """Drop every cached topology (used by the tests and long campaigns)."""
+    _TOPOLOGY_CACHE.clear()
+
+
+def build_selection_context(
+    graph: nx.Graph,
+    traffic: Dict[Tuple[int, int], float],
+    name: str = "adhoc",
+    calibrate: bool = True,
+) -> Tuple[TopologyData, List["SelectionCandidate"]]:
+    """Build the topology data and the selection candidates of a graph.
+
+    This is the single entry point used by every caller that holds a raw
+    ``(graph, traffic)`` pair instead of a named dataset -- notably
+    :mod:`src.protection` and the experiment scripts.
+
+    If the graph does not carry the capacity-model metadata (i.e. it was
+    not produced by :mod:`src.sndlib`, :mod:`src.evaluator` or
+    :mod:`src.synthetic`), the link capacities are calibrated with the
+    shared model of :mod:`src.capacity` first.  Without that step the
+    capacity constraints would be evaluated against the arbitrary integer
+    capacities that the GML loader assigns, which is not a defensible
+    provisioning model.
+    """
+    from .capacity import calibrate_capacities, capacity_model_metadata, compute_baseline_link_loads
+    from .path_construction import build_primary_paths
+
+    if calibrate and "capacity_model" not in graph.graph:
+        primary_paths = build_primary_paths(graph, {})
+        edge_loads = compute_baseline_link_loads(graph, primary_paths, traffic)
+        mean_load = calibrate_capacities(graph, edge_loads, 1.5)
+        graph.graph.update(capacity_model_metadata(1.5, mean_load))
+
+    topology = build_topology_data(graph, traffic, name)
+    return topology, to_selection_candidates(topology)
+
+
 def load_topology_with_traffic(
     topology_name: str,
     seed: int = 42,
     headroom_factor: float = 1.5,
+    dataset: str = "sndlib",
 ) -> Tuple[nx.Graph, Dict[Tuple[int, int], float]]:
-    """Load topology and traffic. Supports SNDlib JSON and GML files."""
-    from .sndlib import load_sndlib
-    from .topology import NetworkTopology
-    from .traffic_matrix import gravity_traffic_matrix
-    from .shortest_path import dijkstra
-    import os
-    
-    # Check if it's a GML file (synthetic topology)
-    gml_path = os.path.join(os.path.dirname(__file__), "..", "data", "gml", f"{topology_name}.gml")
-    if os.path.exists(gml_path):
-        # Load GML topology
+    """Load topology and traffic from an explicitly named dataset.
+
+    Parameters
+    ----------
+    topology_name : str
+        Topology identifier, e.g. ``"germany50"``.
+    seed : int
+        Seed for the synthetic components (capacity rounding jitter, gravity
+        model, failure probabilities).
+    headroom_factor : float
+        Capacity headroom ``alpha`` in ``C_e = alpha * max(L_0(e), L_bar)``.
+    dataset : {"sndlib", "gml", "synthetic"}
+        **Explicit** dataset selector.  The previous implementation probed
+        ``data/gml/<name>.gml`` before the SNDlib loader, so the same
+        campaign silently evaluated Internet Topology Zoo graphs with
+        synthetic gravity demand on case-sensitive filesystems and SNDlib
+        graphs everywhere else.  The dataset is now part of the call
+        signature and is recorded in the run metadata.
+
+        ``"synthetic"`` loads the deterministic ring and grid topologies of
+        :mod:`src.synthetic`, which are used for the coupling stress test.
+
+    Returns
+    -------
+    graph, traffic
+        The loaded topology and its origin-destination demand matrix.
+    """
+    dataset = (dataset or "sndlib").lower()
+    if dataset not in ("sndlib", "gml", "synthetic"):
+        raise ValueError(
+            f"Unknown dataset {dataset!r}; expected 'sndlib', 'gml' or 'synthetic'"
+        )
+
+    if dataset == "synthetic":
+        from .capacity import (
+            calibrate_capacities,
+            capacity_model_metadata,
+            compute_baseline_link_loads,
+        )
+        from .path_construction import build_primary_paths
+        from .synthetic import build_synthetic_topology
+        from .traffic_matrix import gravity_traffic_matrix
+
+        graph = build_synthetic_topology(topology_name, seed=seed)
+        # Plain degree-based gravity model, *without* jitter: the demand
+        # matrix of a synthetic topology is a function of the topology
+        # alone, so two runs with different seeds differ only in the link
+        # failure probabilities.
+        traffic = gravity_traffic_matrix(graph, scale=1000.0, jitter=0.0)
+
+        primary_paths = build_primary_paths(graph, {})
+        edge_loads = compute_baseline_link_loads(graph, primary_paths, traffic)
+        mean_load = calibrate_capacities(graph, edge_loads, headroom_factor)
+
+        graph.graph["demand_source"] = "gravity_model_no_jitter"
+        graph.graph.update(capacity_model_metadata(headroom_factor, mean_load))
+        graph.graph["dataset_name"] = topology_name
+        return graph, traffic
+
+    if dataset == "gml":
+        from .topology import NetworkTopology
+        from .traffic_matrix import gravity_traffic_matrix
+        from .capacity import (
+            calibrate_capacities,
+            capacity_model_metadata,
+            compute_baseline_link_loads,
+        )
+        from .path_construction import build_primary_paths
+        import os
+
+        gml_dir = os.path.join(os.path.dirname(__file__), "..", "data", "gml")
+        candidates = [
+            os.path.join(gml_dir, f"{topology_name}.gml"),
+            os.path.join(gml_dir, f"{topology_name.capitalize()}.gml"),
+        ]
+        gml_path = next((p for p in candidates if os.path.exists(p)), None)
+        if gml_path is None:
+            raise FileNotFoundError(
+                f"No GML topology for {topology_name!r} in {gml_dir}"
+            )
+
         topo = NetworkTopology.from_gml(gml_path, name=topology_name, seed=seed)
         graph = topo.graph
-        
+
         # Generate gravity traffic matrix
         traffic = gravity_traffic_matrix(graph, scale=1000.0, jitter=0.1, seed=seed)
-        
-        # Calibrate link capacities to baseline shortest-path load with headroom
-        edge_loads: Dict[Tuple[int, int], float] = {tuple(sorted((u, v))): 0.0 for u, v in graph.edges()}
-        for s in graph.nodes():
-            dist_s, pred_s = dijkstra(graph, s)
-            for d in graph.nodes():
-                if s == d or (s, d) not in traffic:
-                    continue
-                vol = traffic[(s, d)]
-                curr = d
-                while curr != s and curr in pred_s:
-                    p = pred_s[curr]
-                    if p is None:
-                        break
-                    e = tuple(sorted((p, curr)))
-                    if e in edge_loads:
-                        edge_loads[e] += vol
-                    curr = p
-        
-        for (u, v), load in edge_loads.items():
-            graph[u][v]["capacity"] = max(1000.0, float(round(load * headroom_factor, 0)))
-        
+
+        # Same capacity model as the SNDlib loader (src/capacity.py).
+        primary_paths = build_primary_paths(graph, {})
+        edge_loads = compute_baseline_link_loads(graph, primary_paths, traffic)
+        mean_load = calibrate_capacities(graph, edge_loads, headroom_factor)
+
+        graph.graph["topology_source"] = "gml"
+        graph.graph["demand_source"] = "gravity_model"
+        graph.graph.update(capacity_model_metadata(headroom_factor, mean_load))
+        graph.graph["dataset_name"] = topology_name
         return graph, traffic
-    
-    # Fall back to SNDlib JSON
+
+    # SNDlib JSON
     from .sndlib import load_sndlib
     return load_sndlib(topology_name, seed=seed, headroom_factor=headroom_factor)
 
@@ -206,55 +369,118 @@ def compute_key_links_and_candidates(
     primary_paths: Dict[Tuple[int, int], List[int]],
     traffic: Dict[Tuple[int, int], float],
 ) -> Tuple[Dict[Tuple[int, int], Set[Tuple[int, int]]], List[CandidateTunnel]]:
-    """Find key links and build candidate tunnels with exact SLF semantics."""
+    """Find key links and build candidate tunnels with exact SLF semantics.
+
+    A *directed key link* is a pair ``(v, d)`` such that node ``v`` reaches
+    destination ``d`` through a single next hop ``B_v(d)``: the link
+    ``{v, B_v(d)}`` has no LFC backup and therefore needs an explicit
+    multi-hop repair path.
+
+    The **protected link** is the undirected edge ``{v, B_v(d)}``.  This is
+    the object the budget counts (Eq. (4): ``E_BPP subset K`` and
+    ``|E_BPP| <= B``).  Several directed key links may share the same
+    protected link -- they then become variants of the same candidate and
+    their detour shifts add up in the per-scenario capacity constraints.
+
+    Only flows whose destination is ``d`` and whose failure-detecting node
+    is ``v`` are rescued by this tunnel.  A flow detected at another node is
+    protected by that node's own key link, and a flow whose destination has
+    an LFC alternate never needs the tunnel at all.  Counting flows
+    otherwise over-states the rescued volume by up to 89 % in the shipped
+    campaigns.
+    """
     from .bpp import find_key_links, build_edge_to_sd_index
-    
+
     edge_index = build_edge_to_sd_index(primary_paths)
     key_links_dict = find_key_links(graph, next_hops, edge_index=edge_index)
-    
+
     candidate_tunnels = []
-    for (v, d), sd_pairs in key_links_dict.items():
-        # v is the FDN, d is the destination
-        # The failed physical edge is (v, B_v(d)) where B_v(d) is the single next-hop
-        if len(next_hops[v][d]) != 1:
-            continue
-        hop = next(iter(next_hops[v][d]))
-        failed_edge = normalize_edge(v, hop)
-        
-        # Repair path in G \ {failed_edge}
-        H = graph.copy()
-        if H.has_edge(*failed_edge):
-            H.remove_edge(*failed_edge)
-        
-        repair_path = shortest_path(H, v, d)
-        if not repair_path:
-            continue
-            
-        # Compute detour shifts (additional load on each repair-path edge)
-        detour_shifts = {}
-        for i in range(len(repair_path) - 1):
-            e_norm = normalize_edge(repair_path[i], repair_path[i + 1])
-            detour_shifts[e_norm] = detour_shifts.get(e_norm, 0.0)
-        
-        # Marginal gain w_τ = p_e * Σ T(s,d) * A(repair_path)
-        p_fail = graph[failed_edge[0]][failed_edge[1]].get("prob_fail", 0.01)
-        a_repair = path_availability(H, repair_path)
-        flow_volume = sum(traffic.get((s, d), 0.0) for (s, d) in sd_pairs if traffic.get((s, d), 0.0) > 0)
-        marginal_gain = p_fail * flow_volume * a_repair
-        
-        tunnel = CandidateTunnel(
-            key_link=(v, d),
-            fdn=v,
-            dst=d,
-            failed_edge=failed_edge,
-            repair_path=repair_path,
-            flows=sd_pairs,
-            marginal_gain=marginal_gain,
-            feasible=True,  # will be updated after capacity check
-            detour_shifts=detour_shifts,
-        )
-        candidate_tunnels.append(tunnel)
-    
+    for v in sorted(graph.nodes()):
+        for d in sorted(next_hops.get(v, {})):
+            if d == v:
+                continue
+            hops = next_hops[v][d]
+            if len(hops) != 1:
+                continue
+            hop = next(iter(hops))
+            failed_edge = normalize_edge(v, hop)
+            if failed_edge not in key_links_dict:
+                continue
+
+            # Only flows to d that are detected at v are rescued here.
+            rescued_flows = set()
+            for (s, dst) in edge_index.get((v, hop), set()):
+                if dst != d:
+                    continue
+                path = primary_paths.get((s, dst))
+                if not path:
+                    continue
+                idx = detect_failure_point(path, failed_edge)
+                if idx < 0 or path[idx] != v:
+                    continue
+                if traffic.get((s, dst), 0.0) <= 0:
+                    continue
+                rescued_flows.add((s, dst))
+
+            if not rescued_flows:
+                continue
+
+            # Repair path in G \ {failed_edge}
+            H = graph.copy()
+            if H.has_edge(*failed_edge):
+                H.remove_edge(*failed_edge)
+
+            repair_path = shortest_path(H, v, d)
+            if not repair_path:
+                continue
+
+            flow_volume = float(
+                sum(traffic.get((s, dst), 0.0) for (s, dst) in rescued_flows)
+            )
+
+            # Detour shifts: the load increment that protecting this key
+            # link adds to every link it touches in this scenario.
+            #
+            # Without the tunnel the rescued flows are *dropped* (they have
+            # no LFA alternate), so they carry no load at all in the
+            # LFC-only state.  With the tunnel they traverse their primary
+            # prefix up to the failure-detecting node and then the repair
+            # path.  The increment is therefore the restored prefix plus
+            # the repair path -- exactly the difference between the
+            # simulator's protected and unprotected link loads.
+            detour_shifts = {}
+            for (s, dst) in rescued_flows:
+                volume = traffic.get((s, dst), 0.0)
+                flow_path = primary_paths.get((s, dst), [])
+                idx = detect_failure_point(flow_path, failed_edge)
+                if idx >= 0:
+                    for i in range(idx):
+                        e_norm = normalize_edge(flow_path[i], flow_path[i + 1])
+                        detour_shifts[e_norm] = detour_shifts.get(e_norm, 0.0) + volume
+                for i in range(len(repair_path) - 1):
+                    e_norm = normalize_edge(repair_path[i], repair_path[i + 1])
+                    detour_shifts[e_norm] = detour_shifts.get(e_norm, 0.0) + volume
+
+            # Marginal gain w = p_e * Σ T(s,d) * A(repair_path)
+            p_fail = float(graph[failed_edge[0]][failed_edge[1]].get("prob_fail", 0.01))
+            a_repair = path_availability(H, repair_path)
+            marginal_gain = p_fail * flow_volume * a_repair
+
+            tunnel = CandidateTunnel(
+                key_link=failed_edge,      # the protected (undirected) link
+                fdn=v,
+                dst=d,
+                failed_edge=failed_edge,
+                repair_path=repair_path,
+                flows=rescued_flows,
+                marginal_gain=marginal_gain,
+                feasible=True,  # updated after capacity check
+                detour_shifts=detour_shifts,
+                availability=a_repair,
+                activation_prob=p_fail,
+            )
+            candidate_tunnels.append(tunnel)
+
     return key_links_dict, candidate_tunnels
 
 
@@ -263,16 +489,25 @@ def check_tunnel_feasibility(
     graph: nx.Graph,
     baseline_loads: Dict[Tuple[int, int], float],
 ) -> bool:
-    """Check if tunnel's repair path fits in capacity for its failure scenario.
-    
-    In SLF, tunnel τ (for failed_edge e) is ONLY active in scenario {e}.
-    So we check: L₀(k) + shift_τ(k, {e}) ≤ C_k for all k ∈ P_repair(τ).
+    """Does this tunnel fit into the capacity of its failure scenario?
+
+    The check uses the *failure-conditional* baseline ``L_j`` (the load of
+    the LFC-only state) and the tunnel's own load increment on **every**
+    link it touches -- the restored primary prefix of the rescued flows as
+    well as the repair path:
+
+        ``L_j(k) + shift_tau(k, j) <= C_k``  for every link ``k`` with a
+        non-zero shift.
+
+    The previous implementation only inspected the repair path and used the
+    failure-free load ``L_0``; combined with always-zero detour shifts it
+    was a no-op that marked every candidate feasible.
     """
-    for i in range(len(tunnel.repair_path) - 1):
-        k_edge = normalize_edge(tunnel.repair_path[i], tunnel.repair_path[i + 1])
+    for k_edge, shift in tunnel.detour_shifts.items():
+        if shift <= 0.0:
+            continue
         cap = graph[k_edge[0]][k_edge[1]].get("capacity", float('inf'))
         base_load = baseline_loads.get(k_edge, 0.0)
-        shift = tunnel.detour_shifts.get(k_edge, 0.0)
         if base_load + shift > cap:
             return False
     return True
@@ -296,9 +531,23 @@ def compute_baseline_loads(
     return loads
 
 
+def edge_scenario_ids(graph: nx.Graph) -> Dict[Tuple[int, int], int]:
+    """Map every link to the id of its single-link-failure scenario.
+
+    The link order is the *sorted* edge order, so the mapping is
+    deterministic and independent of the insertion order of the graph.
+    Scenario ``0`` is the no-failure scenario; the failure of the ``i``-th
+    sorted edge has scenario id ``i + 1``.
+    """
+    return {
+        normalize_edge(u, v): i + 1
+        for i, (u, v) in enumerate(sorted(graph.edges()))
+    }
+
+
 def enumerate_slf_scenarios(
     graph: nx.Graph,
-    candidate_tunnels: List[CandidateTunnel],
+    candidate_tunnels: Optional[List[CandidateTunnel]] = None,
 ) -> List[FailureScenario]:
     """Enumerate all SLF scenarios with probabilities.
     
@@ -322,13 +571,13 @@ def enumerate_slf_scenarios(
         failed_key_link=None,
     ))
     
-    # Single-link failure scenarios
-    # Map from physical edge to key link (v, d) that fails
+    # Single-link failure scenarios, in sorted edge order so that the
+    # scenario id of a link is stable across runs.
     edge_to_key_link = {}
-    for tunnel in candidate_tunnels:
+    for tunnel in (candidate_tunnels or []):
         edge_to_key_link[tunnel.failed_edge] = tunnel.key_link
     
-    for idx, (u, v) in enumerate(graph.edges()):
+    for idx, (u, v) in enumerate(sorted(graph.edges())):
         edge = normalize_edge(u, v)
         p_e = graph[u][v].get("prob_fail", 0.0)
         if p_e > 0:
@@ -348,30 +597,54 @@ def build_topology_data(
     traffic: Dict[Tuple[int, int], float],
     name: str,
 ) -> TopologyData:
-    """Build complete precomputed topology data structure."""
+    """Build complete precomputed topology data structure.
+
+    The construction order matters:
+
+    1. the failure scenarios are enumerated first (they only need the
+       graph), because the *failure-conditional baseline* ``L_j`` -- the
+       link loads of the LFC-only state -- has to be known before any
+       candidate can be checked against the capacity constraints;
+    2. the candidates are built, each carrying its per-scenario load
+       increment (``detour_shifts``);
+    3. every candidate is checked against ``L_j + shift <= C``.
+    """
     log.info(f"Building topology data for {name}...")
     
     next_hops = compute_all_next_hops(graph)
     primary_paths = compute_primary_paths_all_pairs(graph)
     baseline_loads = compute_baseline_loads(graph, primary_paths, traffic)
     
+    # 1. Scenarios and the failure-conditional (LFC-only) baselines.
+    scenarios = enumerate_slf_scenarios(graph)
+    scenario_baselines = compute_lfc_only_scenario_loads(
+        graph, traffic, primary_paths, next_hops, scenarios
+    )
+    
+    # 2. Candidates.
     key_links_dict, candidate_tunnels = compute_key_links_and_candidates(
         graph, next_hops, primary_paths, traffic
     )
     
-    # Check feasibility for each candidate tunnel
+    # Extract capacities and failure probs for fast access
+    capacities = {normalize_edge(u, v): graph[u][v].get("capacity", float('inf')) for u, v in graph.edges()}
+    failure_probs = {normalize_edge(u, v): graph[u][v].get("prob_fail", 0.0) for u, v in graph.edges()}
+    
+    # 3. Per-scenario feasibility check.
+    scenario_of_edge = edge_scenario_ids(graph)
     for tunnel in candidate_tunnels:
-        tunnel.feasible = check_tunnel_feasibility(tunnel, graph, baseline_loads)
+        scenario_id = scenario_of_edge.get(normalize_edge(*tunnel.failed_edge), 0)
+        tunnel.feasible = check_tunnel_feasibility(
+            tunnel, graph, scenario_baselines.get(scenario_id, baseline_loads)
+        )
     
     feasible_count = sum(1 for t in candidate_tunnels if t.feasible)
     log.info(f"  {len(candidate_tunnels)} candidate tunnels, {feasible_count} feasible")
     
+    # Re-enumerate the scenarios so that the per-link key-link annotation
+    # is filled in (the scenario ids are unchanged).
     scenarios = enumerate_slf_scenarios(graph, candidate_tunnels)
     log.info(f"  {len(scenarios)} SLF scenarios (including no-failure)")
-    
-    # Extract capacities and failure probs for fast access
-    capacities = {normalize_edge(u, v): graph[u][v].get("capacity", float('inf')) for u, v in graph.edges()}
-    failure_probs = {normalize_edge(u, v): graph[u][v].get("prob_fail", 0.0) for u, v in graph.edges()}
     
     return TopologyData(
         graph=graph,
@@ -385,6 +658,7 @@ def build_topology_data(
         scenarios=scenarios,
         capacities=capacities,
         failure_probs=failure_probs,
+        scenario_baselines=scenario_baselines,
     )
 
 
@@ -398,7 +672,7 @@ def get_forwarding_path(
     scenario: FailureScenario,
     primary_paths: Dict[Tuple[int, int], List[int]],
     next_hops: Dict[int, Dict[int, Set[int]]],
-    selected_tunnels: Set[Tuple[int, int]],  # set of key_links (v, d)
+    selected_tunnels: Set[Tuple[int, int]],  # set of protected undirected links
     topology: TopologyData,
 ) -> Optional[List[int]]:
     """Get the forwarding path for (src, dst) in this scenario.
@@ -430,32 +704,23 @@ def get_forwarding_path(
     fdn, _, failed_edge = failed_on_primary
     
     # Stage 1: LFA alternates at FDN
-    lfa_alternates = next_hops.get(fdn, {}).get(dst, set())
-    # Filter out failed edges and already-visited (not tracked here, but LFA is loop-free by construction)
-    valid_lfas = [
-        nh for nh in sorted(lfa_alternates)
-        if normalize_edge(fdn, nh) not in scenario.failed_edges
-    ]
-    
-    for lfa_nh in valid_lfas:
-        # Path: src -> ... -> fdn -> lfa_nh -> ... -> dst
-        path_to_fdn = primary[:primary.index(fdn) + 1]
-        if lfa_nh == dst:
-            # LFA neighbor is the destination
-            return path_to_fdn + [dst]
-        sub_path = shortest_path(topology.graph, lfa_nh, dst)
-        if sub_path:
-            # Check sub_path doesn't hit failed edges
-            sub_edges = {normalize_edge(sub_path[i], sub_path[i+1]) for i in range(len(sub_path)-1)}
-            if not sub_edges & scenario.failed_edges:
-                return path_to_fdn + sub_path[1:]
-    
-    # Stage 2: BPP tunnel if this key_link is protected
-    # The key link is (fdn, dst) if the failed edge is the primary next-hop
-    if (fdn, dst) in selected_tunnels:
+    lfa_path = _lfa_alternate_path(
+        fdn, dst, scenario, primary, next_hops, topology.graph
+    )
+    if lfa_path is not None:
+        return lfa_path
+
+    # Stage 2: BPP tunnel if the protected link is installed.
+    # The directed key link is (fdn, dst); the protected link is the
+    # undirected edge {fdn, B_fdn(dst)}.
+    if failed_edge in selected_tunnels:
         # Find the tunnel
         for tunnel in topology.candidate_tunnels:
-            if tunnel.key_link == (fdn, dst) and tunnel.failed_edge == failed_edge:
+            if (
+                tunnel.fdn == fdn
+                and tunnel.dst == dst
+                and tunnel.failed_edge == failed_edge
+            ):
                 # Use repair path
                 path_to_fdn = primary[:primary.index(fdn) + 1]
                 # Verify repair path doesn't hit failed edges (shouldn't by construction)
@@ -471,6 +736,107 @@ def get_forwarding_path(
 # =============================================================================
 # CAPACITY ENFORCEMENT & DROP MODEL (FLUID PROPORTIONAL)
 # =============================================================================
+
+def _lfa_alternate_path(
+    fdn: int,
+    dst: int,
+    scenario: FailureScenario,
+    primary: List[int],
+    next_hops: Dict[int, Dict[int, Set[int]]],
+    graph: nx.Graph,
+) -> Optional[List[int]]:
+    """Stage-1 forwarding: the LFA alternate path for ``(fdn, dst)``.
+
+    Returns the complete forwarding path ``src -> ... -> fdn -> alternate ->
+    ... -> dst``, or ``None`` when no loop-free alternate survives the
+    failure (in which case the flow is dropped unless a BPP tunnel exists).
+    """
+    lfa_alternates = next_hops.get(fdn, {}).get(dst, set())
+    # Filter out the failed edges (LFA is loop-free by construction).
+    valid_lfas = [
+        nh for nh in sorted(lfa_alternates)
+        if normalize_edge(fdn, nh) not in scenario.failed_edges
+    ]
+
+    path_to_fdn = primary[:primary.index(fdn) + 1]
+    for lfa_nh in valid_lfas:
+        if lfa_nh == dst:
+            # LFA neighbour is the destination
+            return path_to_fdn + [dst]
+        sub_path = shortest_path(graph, lfa_nh, dst)
+        if sub_path:
+            sub_edges = {
+                normalize_edge(sub_path[i], sub_path[i + 1])
+                for i in range(len(sub_path) - 1)
+            }
+            if not sub_edges & scenario.failed_edges:
+                return path_to_fdn + sub_path[1:]
+    return None
+
+
+def compute_lfc_only_scenario_loads(
+    graph: nx.Graph,
+    traffic: Dict[Tuple[int, int], float],
+    primary_paths: Dict[Tuple[int, int], List[int]],
+    next_hops: Dict[int, Dict[int, Set[int]]],
+    scenarios: List[FailureScenario],
+) -> Dict[int, Dict[Tuple[int, int], float]]:
+    """Load on every link in every scenario **without any backup tunnel**.
+
+    This is the *failure-conditional baseline* ``L_j(k)`` of the capacity
+    model: the load that the network carries when only the LFA stage
+    protects it.  It is obtained from the very same forwarding logic the
+    simulator uses, so it accounts for
+
+    * the relief on the primary paths of the disrupted flows (they are
+      dropped without a tunnel and therefore carry no load at all), and
+    * the traffic that LFA pushes onto the alternate paths.
+
+    Because the flows rescued by a tunnel are exactly the flows that the
+    LFC-only state drops, the load of a *protected* scenario is exactly
+
+        ``L_j(k) + sum_e shift_{e,j}(k)``
+
+    where ``shift_{e,j}(k)`` is the load increment that protecting key
+    link ``e`` adds to link ``k`` (the restored primary prefix of the
+    rescued flows plus the repair path).  The per-scenario capacity
+    constraint of the MIP is therefore an exact model of the simulator's
+    link loads, not an approximation.
+    """
+    loads_by_scenario: Dict[int, Dict[Tuple[int, int], float]] = {}
+    for scenario in scenarios:
+        loads = {normalize_edge(u, v): 0.0 for u, v in graph.edges()}
+        for (src, dst), volume in traffic.items():
+            if volume <= 0:
+                continue
+            primary = primary_paths.get((src, dst))
+            if not primary or len(primary) < 2:
+                continue
+
+            failed_index = -1
+            for i in range(len(primary) - 1):
+                if normalize_edge(primary[i], primary[i + 1]) in scenario.failed_edges:
+                    failed_index = i
+                    break
+
+            if failed_index < 0:
+                path = primary
+            else:
+                fdn = primary[failed_index]
+                path = _lfa_alternate_path(
+                    fdn, dst, scenario, primary, next_hops, graph
+                )
+                if path is None:
+                    # Dropped: contributes no load in the LFC-only state.
+                    continue
+
+            for i in range(len(path) - 1):
+                edge = normalize_edge(path[i], path[i + 1])
+                if edge in loads:
+                    loads[edge] += volume
+
+        loads_by_scenario[scenario.scenario_id] = loads
+    return loads_by_scenario
 
 def compute_scenario_loads(
     scenario: FailureScenario,
@@ -730,139 +1096,231 @@ def select_random(
     budget: int, 
     seed: int,
 ) -> Set[Tuple[int, int]]:
-    """Random selection of feasible key links."""
-    feasible = [t.key_link for t in topology.candidate_tunnels if t.feasible]
+    """Random selection of ``budget`` protected key links.
+
+    The sample is drawn uniformly from the **whole** candidate pool, i.e.
+    the baseline is neither traffic- nor capacity-aware.  It selects
+    protected *key links* (not tunnels), so every method in the comparison
+    protects the same number of links for the same budget.
+    """
+    candidates = to_selection_candidates(topology)
+    key_links = sorted(c.key_link for c in candidates)
     rng = random.Random(seed)
-    rng.shuffle(feasible)
-    return set(feasible[:budget])
+    rng.shuffle(key_links)
+    return set(key_links[:budget])
 
 
 def select_hlp_2020(
     topology: TopologyData, 
     budget: int,
 ) -> Set[Tuple[int, int]]:
-    """Original HLP: topological marginal gain (unweighted).
-    
-    For SLF, this is Δ(e) = p_e * Σ 1 * A(P_repair) = p_e * |flows| * A(P_repair)
+    """Original HLP (2020): topological marginal gain, budget-truncated.
+
+    The base paper ranks key links by their *topological* availability
+    contribution: every origin-destination pair counts once regardless of
+    its demand.  Here that is
+
+        ``Delta(e) = sum_j q_j * |F(e,j)| * A(P_repair(e,j))``.
+
+    Two properties of the baseline are kept faithful to the base paper and
+    are stated in the manuscript:
+
+    * it is **traffic-oblivious** and **capacity-oblivious** -- it does not
+      look at the demand matrix and it does not look at link capacities;
+    * it is **budget-truncated**: the greedy stops when the tunnel budget
+      ``B`` is exhausted.  The base paper instead stops when the network
+      availability target ``R`` is met; ``R`` is an *input* that is swept
+      in the base paper's evaluation, and 99.99 % is the top of the tested
+      range rather than a design target.
+
+    The ranking is computed on the same candidate objects (protected key
+    links) as the proposed method, so the two methods differ **only** in
+    the ranking criterion and in the capacity check.
     """
-    # Compute topological gain for each candidate
-    tunnels_with_gain = []
-    for tunnel in topology.candidate_tunnels:
-        if not tunnel.feasible:
-            continue
-        p_fail = topology.graph[tunnel.failed_edge[0]][tunnel.failed_edge[1]].get("prob_fail", 0.01)
-        # A(repair) already in tunnel.marginal_gain but with traffic weights
-        # Topological: count flows equally
-        a_repair = path_availability(
-            topology.graph.__class__(topology.graph),  # need graph without failed edge
-            tunnel.repair_path
-        )
-        # Actually, tunnel.marginal_gain = p_e * traffic_volume * a_repair
-        # Topological marginal = p_e * num_flows * a_repair
-        num_flows = len(tunnel.flows)
-        topo_gain = p_fail * num_flows * a_repair
-        tunnels_with_gain.append((topo_gain, tunnel.key_link))
-    
-    tunnels_with_gain.sort(key=lambda x: (-x[0], x[1]))
-    return set(kl for _, kl in tunnels_with_gain[:budget])
+    from .selection import candidate_count_weight
+
+    candidates = to_selection_candidates(topology)
+    scored = [
+        (candidate_count_weight(candidate), candidate.key_link)
+        for candidate in candidates
+    ]
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return {key_link for _, key_link in scored[:budget]}
 
 
 def select_max_traffic(
     topology: TopologyData, 
     budget: int,
 ) -> Set[Tuple[int, int]]:
-    """Max-Traffic: greedy by raw traffic volume, IGNORING capacity.
-    
-    This is the ablation showing why capacity-awareness matters.
+    """Max-Traffic: greedy by raw traffic volume, **ignoring capacity**.
+
+    This is the ablation that isolates the contribution of the capacity
+    model: the ranking uses the expected rescued *volume*
+
+        ``sum_j q_j * sum_{(s,d) in F(e,j)} T(s,d)``
+
+    and neither checks nor models the per-scenario capacity constraints.
+    A capacity-blind ranking can therefore install a repair path that
+    overflows a downstream link; the simulator's fluid model then drops
+    the excess traffic, which is exactly the effect the ablation is meant
+    to expose.
     """
-    tunnels_with_gain = []
+    from .selection import candidate_volume_weight
+
+    candidates = to_selection_candidates(topology)
+    scored = [
+        (candidate_volume_weight(candidate, topology.traffic), candidate.key_link)
+        for candidate in candidates
+    ]
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return {key_link for _, key_link in scored[:budget]}
+
+
+def select_max_traffic_cap(
+    topology: TopologyData,
+    budget: int,
+) -> Set[Tuple[int, int]]:
+    """Max-Traffic restricted to individually capacity-feasible candidates.
+
+    This ablation isolates the contribution of the **per-scenario joint
+    coupling**: the ranking is the same traffic-aware ranking as
+    :func:`select_max_traffic`, but only candidates that fit into the
+    capacity on their own are eligible.  The joint constraint -- several
+    protected key links of the *same* failure scenario sharing a
+    bottleneck -- is not modelled, so this baseline can still install a set
+    of repairs whose *combined* load overflows a downstream link.
+    """
+    from .selection import candidate_volume_weight
+
+    candidates = to_selection_candidates(topology)
+    scored = [
+        (candidate_volume_weight(candidate, topology.traffic), candidate.key_link)
+        for candidate in candidates
+        if candidate.feasible
+    ]
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return {key_link for _, key_link in scored[:budget]}
+
+
+def to_selection_candidates(topology: TopologyData) -> List["SelectionCandidate"]:
+    """Convert SLF candidate tunnels into the unified selection candidates.
+
+    One *candidate* is one **protected link**; the tunnels that realise it
+    (one per directed key link, i.e. per destination) become its variants.
+    In the SLF model every failed link is its own scenario, so the scenario
+    identifier of a variant is the index of its failed link in the sorted
+    edge list.  Two key links that share the failed physical link share the
+    scenario and therefore *couple* through the per-scenario capacity
+    constraints -- exactly the coupling the manuscript describes for SRLGs.
+    """
+    from .selection import RepairVariant, build_candidate
+
+    scenario_of_edge = edge_scenario_ids(topology.graph)
+
+    grouped: Dict[Tuple[int, int], List[CandidateTunnel]] = {}
     for tunnel in topology.candidate_tunnels:
-        # Use raw traffic volume * p_e * A(repair) WITHOUT capacity check
-        p_fail = topology.graph[tunnel.failed_edge[0]][tunnel.failed_edge[1]].get("prob_fail", 0.01)
-        a_repair = path_availability(
-            topology.graph.__class__(topology.graph),  # need graph without failed edge
-            tunnel.repair_path
+        grouped.setdefault(tunnel.key_link, []).append(tunnel)
+
+    candidates: List[SelectionCandidate] = []
+    for key_link in sorted(grouped):
+        variants = []
+        for tunnel in sorted(grouped[key_link], key=lambda t: (t.fdn, t.dst)):
+            scenario_id = scenario_of_edge.get(normalize_edge(*tunnel.failed_edge), 0)
+            variants.append(
+                RepairVariant(
+                    scenario_id=scenario_id,
+                    activation_prob=tunnel.activation_prob,
+                    repair_path=list(tunnel.repair_path),
+                    flows=set(tunnel.flows),
+                    detour_shifts=dict(tunnel.detour_shifts),
+                    availability=tunnel.availability,
+                )
+            )
+        candidates.append(
+            build_candidate(
+                key_link,
+                variants,
+                topology.traffic,
+                topology.capacities,
+                topology.baseline_loads,
+                topology.scenario_baselines,
+            )
         )
-        flow_volume = sum(topology.traffic.get((s, d), 0.0) for (s, d) in tunnel.flows)
-        gain = p_fail * flow_volume * a_repair
-        tunnels_with_gain.append((gain, tunnel.key_link))
-    
-    tunnels_with_gain.sort(key=lambda x: (-x[0], x[1]))
-    return set(kl for _, kl in tunnels_with_gain[:budget])
+    return candidates
 
 
 def select_cta_hlp(
     topology: TopologyData, 
     budget: int,
+    diagnostics: Optional[Dict[str, Any]] = None,
 ) -> Set[Tuple[int, int]]:
-    """C-TA-HLP: Greedy selection of top-B feasible tunnels by w_τ.
-    
-    In SLF model with hard per-scenario capacity, this is GLOBALLY OPTIMAL
-    for the modular objective (Theorem: exact modularity under SLF).
+    """C-TA-HLP: capacity-aware greedy selection of protected key links.
+
+    The greedy maximises the expected rescued traffic subject to the same
+    per-scenario capacity constraints the MIP enforces (see
+    :mod:`src.selection`).
     """
-    feasible = [t for t in topology.candidate_tunnels if t.feasible]
-    feasible.sort(key=lambda t: (-t.marginal_gain, t.key_link))
-    return set(t.key_link for t in feasible[:budget])
+    from .selection import greedy_select
+
+    candidates = to_selection_candidates(topology)
+    result = greedy_select(
+        candidates,
+        budget,
+        topology.capacities,
+        topology.baseline_loads,
+        topology.traffic,
+        topology.scenario_baselines,
+    )
+    if diagnostics is not None:
+        diagnostics["greedy_objective"] = result.objective
+        diagnostics["greedy_phi"] = {f"{v}:{d}": p for (v, d), p in result.phi.items()}
+    return set(result.selected)
 
 
 def select_optimal_ilp(
     topology: TopologyData, 
     budget: int,
+    diagnostics: Optional[Dict[str, Any]] = None,
 ) -> Set[Tuple[int, int]]:
     """Exact 0-1 MIP using SciPy HiGHS.
-    
-    For SLF: the problem decomposes into independent per-scenario knapsacks
-    coupled only by the cardinality budget B. This MIP formulation matches
-    the exact modular objective with hard per-scenario capacity constraints.
+
+    The MIP maximises the **same** objective as the greedy (expected rescued
+    traffic) over the **same** per-scenario capacity constraints, with
+    ``mip_rel_gap = 0``.  If the solver cannot prove optimality the call
+    raises :class:`src.selection.MipSolveError` instead of silently
+    returning the greedy answer under an ``Optimal-ILP`` label.
     """
-    try:
-        from scipy.optimize import milp, LinearConstraint, Bounds
-        import numpy as np
-    except ImportError:
-        log.warning("SciPy not available, falling back to greedy")
-        return select_cta_hlp(topology, budget)
-    
-    feasible_tunnels = [t for t in topology.candidate_tunnels if t.feasible]
-    n_k = len(feasible_tunnels)
-    if n_k == 0 or budget == 0:
-        return set()
-    
-    target_budget = min(n_k, budget)
-    
-    # Objective coefficients: w_τ (marginal traffic gain)
-    gains = np.array([t.marginal_gain for t in feasible_tunnels])
-    
-    # Budget constraint: sum(x_i) <= target_budget
-    A_budget = np.ones((1, n_k))
-    rhs_budget = np.array([target_budget])
-    
-    # Per-scenario capacity constraints are already enforced by feasibility filter
-    # In SLF, no cross-scenario coupling → MIP = pick top B feasible by w_τ
-    # This is a sanity check: MIP should equal greedy for SLF
-    
-    res = milp(
-        c=-gains,
-        integrality=np.ones(n_k),
-        bounds=Bounds(0, 1),
-        constraints=LinearConstraint(A_budget, -np.inf, rhs_budget),
+    from .selection import mip_select
+
+    candidates = to_selection_candidates(topology)
+    result = mip_select(
+        candidates,
+        budget,
+        topology.capacities,
+        topology.baseline_loads,
+        topology.traffic,
+        topology.scenario_baselines,
     )
-    
-    if res.success and res.x is not None:
-        selected = [feasible_tunnels[i].key_link for i in range(n_k) if res.x[i] > 0.5]
-        return set(selected)
-    else:
-        log.warning(f"MIP failed (status={res.status}), falling back to greedy")
-        return select_cta_hlp(topology, budget)
+    if diagnostics is not None:
+        diagnostics["mip_status"] = result.status
+        diagnostics["mip_message"] = result.message
+        diagnostics["mip_gap"] = result.mip_gap
+        diagnostics["mip_objective"] = result.objective
+        diagnostics["mip_rows"] = result.n_rows
+        diagnostics["mip_cols"] = result.n_cols
+        diagnostics["mip_solve_time_s"] = result.solve_time_s
+    return set(result.selected)
 
 
 BASELINE_SELECTORS = {
-    "LFC_Only": select_lfc_only,
-    "Random": select_random,
-    "HLP_2020": select_hlp_2020,
-    "Max_Traffic": select_max_traffic,
-    "C_TA_HLP": select_cta_hlp,
-    "C_TA_HLP_Static": lambda t, b: select_cta_hlp(t, b),  # Same as C_TA_HLP in SLF (no iterative needed)
-    "Optimal_ILP": select_optimal_ilp,
+    "LFC_Only": lambda t, b, **kw: set(),
+    "Random": lambda t, b, seed=42, **kw: select_random(t, b, seed),
+    "HLP_2020": lambda t, b, **kw: select_hlp_2020(t, b),
+    "Max_Traffic": lambda t, b, **kw: select_max_traffic(t, b),
+    "Max_Traffic_Cap": lambda t, b, **kw: select_max_traffic_cap(t, b),
+    "C_TA_HLP": lambda t, b, **kw: select_cta_hlp(t, b, diagnostics=kw.get("diagnostics")),
+    "C_TA_HLP_Static": lambda t, b, **kw: select_cta_hlp(t, b, diagnostics=kw.get("diagnostics")),
+    "Optimal_ILP": lambda t, b, **kw: select_optimal_ilp(t, b, diagnostics=kw.get("diagnostics")),
 }
 
 
@@ -881,12 +1339,15 @@ def run_single_experiment(
     """Run one experiment configuration and return all metrics.
     
     Uses Common Random Numbers (CRN) for reproducibility:
-    - Topology/traffic seed = config.seed + hash(topology_name)
+    - Topology/traffic seed = config.seed + stable_seed(topology_name)
     - Failure scenarios are deterministic (exact SLF enumeration)
-    - Baseline randomness seed = config.crn_seed + hash(baseline, budget, replicate)
+    - Baseline randomness seed = config.crn_seed + stable_seed(baseline, budget, replicate)
+
+    ``stable_seed`` replaces Python's built-in ``hash``, which is salted per
+    process and therefore made every campaign irreproducible.
     """
     # Load base topology and traffic
-    base_seed = config.seed + hash(topology_name) % 10000
+    base_seed = config.seed + stable_seed(topology_name)
     graph, base_traffic = load_topology_with_traffic(topology_name, seed=base_seed)
     
     # Apply traffic perturbation if specified
@@ -899,16 +1360,21 @@ def run_single_experiment(
     else:
         traffic = base_traffic
     
-    # Build topology data (precomputes everything)
-    topology = build_topology_data(graph, traffic, topology_name)
+    # Build topology data (precomputes everything); cached across the
+    # baselines and budgets of the same demand matrix.
+    topology = get_topology_data(topology_name, graph, traffic)
     
     # Select tunnels using baseline
     selector = BASELINE_SELECTORS[baseline_name]
+    diagnostics: Dict[str, Any] = {}
     if baseline_name == "Random":
-        select_seed = config.crn_seed + hash((baseline_name, budget, replicate_idx)) % 10000
+        select_seed = config.crn_seed + stable_seed(baseline_name, budget, replicate_idx)
         selected_tunnels = selector(topology, budget, select_seed)
     else:
-        selected_tunnels = selector(topology, budget)
+        try:
+            selected_tunnels = selector(topology, budget, diagnostics=diagnostics)
+        except TypeError:
+            selected_tunnels = selector(topology, budget)
     
     # Compute estimands
     estimand_results = compute_estimands(topology, selected_tunnels, config.estimands)
@@ -922,7 +1388,9 @@ def run_single_experiment(
         "num_protected_links": len(selected_tunnels),
         "protected_links": sorted(selected_tunnels),
         "traffic_total": sum(traffic.values()),
+        "dataset_source": graph.graph.get("demand_source", "unknown"),
     }
+    result.update(diagnostics)
     
     for estimand, sim_res in estimand_results.items():
         prefix = f"{estimand}_"
@@ -957,7 +1425,7 @@ def run_full_campaign(config: ExperimentConfig) -> List[Dict[str, Any]]:
             for budget in config.budgets:
                 for baseline_name in ["HLP_2020", "C_TA_HLP"]:  # paired comparison
                     for rep in range(config.n_perturbations):
-                        pert_seed = config.seed + 10000 + rep * 100 + hash(topology_name) % 100
+                        pert_seed = config.seed + 10000 + rep * 100 + stable_seed(topology_name) % 100
                         result = run_single_experiment(
                             topology_name, budget, baseline_name, config,
                             replicate_idx=rep,
@@ -971,7 +1439,7 @@ def run_full_campaign(config: ExperimentConfig) -> List[Dict[str, Any]]:
             for budget in config.budgets:
                 for baseline_name in ["HLP_2020", "Max_Traffic", "C_TA_HLP"]:
                     # Reload with different headroom
-                    base_seed = config.seed + hash(topology_name) % 10000
+                    base_seed = config.seed + stable_seed(topology_name)
                     graph, base_traffic = load_topology_with_traffic(
                         topology_name, seed=base_seed, headroom_factor=hf
                     )

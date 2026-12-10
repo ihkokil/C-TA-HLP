@@ -35,6 +35,14 @@ jobs:
           pip install -r requirements.txt
       - name: Run test suite
         run: pytest tests/ -v
+      - name: Verify paper/table consistency (required)
+        run: |
+          python scripts/verify_consistency.py \
+            --paper latex/bare_jrnl.tex \
+            --tables latex/generated \
+            --csv results/evaluator_srlg/raw_results.csv \
+            --results-dir results \
+            --strict
 
   srlg-campaign:
     name: SRLG Campaign (Exact Evaluator)
@@ -65,7 +73,7 @@ jobs:
             --failure-model SRLG \
             --out-dir results/evaluator_srlg
       - name: Generate all LaTeX tables
-        run: python scripts/build_all_tables.py --input results/evaluator_srlg/raw_results.csv --output latex/generated/
+        run: python scripts/build_all_tables.py --input results/evaluator_srlg/raw_results.csv --output latex/generated/srlg/
       - name: Upload SRLG results artifact
         uses: actions/upload-artifact@v4
         with:
@@ -73,7 +81,7 @@ jobs:
           path: |
             results/evaluator_srlg/raw_results.csv
             results/evaluator_srlg/experiment_config.json
-            latex/generated/*.tex
+            latex/generated/srlg/*.tex
           retention-days: 30
 
   # Legacy Monte Carlo campaigns (kept for comparison)
@@ -101,7 +109,7 @@ jobs:
             --trials 300 \
             --seed 42
       - name: Build comprehensive tables
-        run: python scripts/build_comprehensive_tables.py
+        run: python scripts/build_comprehensive_tables.py --out-dir latex/generated/mc/
       - name: Generate publication figures
         run: python plotting/plot_comprehensive.py
       - name: Upload results as artifact
@@ -110,7 +118,7 @@ jobs:
           name: sndlib-results
           path: |
             results/sndlib/
-            latex/generated/
+            latex/generated/mc/
             plots/
           retention-days: 30
 
@@ -134,7 +142,7 @@ jobs:
         run: python experiments/run_comprehensive_campaign.py --seed 42
       - name: Build tables & plots
         run: |
-          python scripts/build_comprehensive_tables.py
+          python scripts/build_comprehensive_tables.py --out-dir latex/generated/statistical/
           python plotting/plot_comprehensive.py
       - name: Upload results
         uses: actions/upload-artifact@v4
@@ -142,7 +150,7 @@ jobs:
           name: baseline-results
           path: |
             results/
-            latex/generated/
+            latex/generated/statistical/
             plots/
 
   release-results:

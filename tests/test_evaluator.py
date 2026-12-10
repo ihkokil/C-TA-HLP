@@ -30,7 +30,9 @@ from src.evaluator import (
     run_all_validation_tests,
     FailureScenario,
     CandidateTunnel,
+    to_selection_candidates,
 )
+from src.selection import objective_of
 
 
 def test_triangle_topology():
@@ -119,7 +121,19 @@ def test_slf_modularity():
         print(f"  After greedy: gains={gains_after_greedy}")
         milp = select_optimal_ilp(topology, budget)
         print(f"  Budget {budget}: Greedy={greedy}, MIP={milp}")
-        assert greedy == milp, f"Budget {budget}: Greedy {greedy} != MIP {milp}"
+        # The SLF objective is modular, so the greedy reaches the MIP optimum.
+        # The *sets* need not be identical when several candidates tie.
+        assert len(greedy) == len(milp), (
+            f"Budget {budget}: Greedy selected {len(greedy)} links, MIP {len(milp)}"
+        )
+        greedy_obj = objective_of(greedy, to_selection_candidates(topology))
+        milp_obj = objective_of(milp, to_selection_candidates(topology))
+        assert greedy_obj <= milp_obj + 1e-9, (
+            f"Budget {budget}: greedy objective {greedy_obj} exceeds MIP {milp_obj}"
+        )
+        assert abs(greedy_obj - milp_obj) <= 1e-9 * max(1.0, abs(milp_obj)), (
+            f"Budget {budget}: greedy objective {greedy_obj} != MIP {milp_obj}"
+        )
     
     print("  SLF modularity test PASSED")
 
@@ -282,8 +296,9 @@ def test_forwarding_logic():
         # No LFA exists at node 1 for destination 2 (only neighbor is 0 which is towards source)
         assert path is None, f"Expected None (disconnected), got {path}"
     
-    # With protection for (1,2)
-    protected = select_cta_hlp(topology, 1)
+    # With protection for the link (1,2): the protected link is the
+    # *undirected* edge {1, 2}, which is what the budget counts.
+    protected = {(1, 2)}
     if fail_scenario_12:
         path = get_forwarding_path(0, 2, fail_scenario_12, topology.primary_paths,
                                    topology.next_hops, protected, topology)

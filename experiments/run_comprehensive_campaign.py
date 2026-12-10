@@ -9,6 +9,15 @@ Runs:
 3. Multi-Matrix Traffic Uncertainty Campaign:
    Independent demand matrix perturbations (20 replicates with Gaussian noise)
    providing genuine independent traffic realizations and paired statistical tests.
+
+.. warning::
+   **Failure model.**  This campaign uses the *single-link-failure* (SLF)
+   model of ``src.simulator``; every row it writes therefore carries
+   ``failure_model = "SLF"``.  The SRLG tables of the manuscript must **not**
+   be built from these results: they have to come from the SRLG evaluator
+   campaign (``experiments/run_evaluator_campaign.py --failure-model SRLG``,
+   which writes ``results/evaluator_srlg/``).  Mixing the two campaigns is
+   exactly the provenance collapse the Q1-readiness audit found.
 """
 from __future__ import annotations
 
@@ -42,6 +51,15 @@ from src.sndlib import load_sndlib
 from src.utils import ensure_dir, get_logger
 
 log = get_logger("comprehensive_campaign")
+
+#: The failure model simulated by ``src.simulator``.
+FAILURE_MODEL = "SLF"
+
+#: Sentinel seed of the canonical (unperturbed) demand matrix.
+CANONICAL_SEED = -1
+
+#: Replicate index of the canonical (unperturbed) run.
+CANONICAL_REPLICATE = -1
 
 
 def run_baseline_and_optimality_campaign(
@@ -81,6 +99,7 @@ def run_baseline_and_optimality_campaign(
                     "topology": topo_name,
                     "budget": B,
                     "method": method_name,
+                    "failure_model": FAILURE_MODEL,
                     "backup_links": len(prot.protected_links),
                     "compute_time_s": prot.compute_time_s,
                     "traffic_availability": sim.traffic_availability,
@@ -130,6 +149,7 @@ def run_headroom_sensitivity(
                     "headroom_factor": hf,
                     "budget": budget,
                     "method": method_name,
+                    "failure_model": FAILURE_MODEL,
                     "traffic_availability": sim.traffic_availability,
                     "capacity_drop_count": sim.capacity_drop_count,
                     "max_link_utilization": sim.max_link_utilization,
@@ -152,12 +172,57 @@ def run_traffic_uncertainty_campaign(
     base_seed: int = 100,
     out_dir: str = "results",
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Run evaluation over perturbed traffic matrices to provide independent demand realizations."""
+    """Run evaluation over perturbed traffic matrices to provide independent demand realizations.
+
+    Besides the ``n_replicates`` perturbed demand matrices the campaign runs
+    **one explicit canonical (unperturbed) run** per topology and budget.
+    The canonical run is written with the sentinel seed ``CANONICAL_SEED``
+    and ``is_canonical = True`` so that it can never be mistaken for a
+    perturbed replicate.
+
+    The paired tests are computed over the *perturbed* replicates only -- the
+    canonical run is a reference, not a member of the statistical family --
+    and they are **two-sided**, because the manuscript's hypothesis is a
+    difference between two methods and not a superiority claim.
+    """
     ensure_dir(out_dir)
     raw_rows = []
 
     for topo_name in topologies:
         log.info("Running multi-matrix uncertainty campaign on %s (reps=%d)...", topo_name, n_replicates)
+
+        # -- the canonical (unperturbed) reference run ----------------------- #
+        G, base_traffic = load_sndlib(topo_name, seed=base_seed, headroom_factor=1.5)
+        for B in budgets:
+            hlp = compute_hlp(G, R=1.0, max_links=B)
+            ta = compute_ta_hlp(G, base_traffic, max_links=B)
+
+            sim_hlp = simulate_failures(
+                G, hlp.next_hops, hlp.protected_links, base_traffic,
+                num_trials=num_trials, seed=base_seed + B, estimand="unconditional",
+            )
+            sim_ta = simulate_failures(
+                G, ta.next_hops, ta.protected_links, base_traffic,
+                num_trials=num_trials, seed=base_seed + B, estimand="unconditional",
+            )
+
+            raw_rows.append({
+                "replicate": CANONICAL_REPLICATE,
+                "topology": topo_name,
+                "budget": B,
+                "failure_model": FAILURE_MODEL,
+                "traffic_perturbation_seed": CANONICAL_SEED,
+                "is_canonical": True,
+                "hlp_traffic_avail": sim_hlp.traffic_availability,
+                "ta_traffic_avail": sim_ta.traffic_availability,
+                "delta": sim_ta.traffic_availability - sim_hlp.traffic_availability,
+                "hlp_cap_drops": sim_hlp.capacity_drop_count,
+                "ta_cap_drops": sim_ta.capacity_drop_count,
+                "hlp_mlu": sim_hlp.max_link_utilization,
+                "ta_mlu": sim_ta.max_link_utilization,
+            })
+
+        # -- the perturbed family -------------------------------------------- #
         for rep in range(n_replicates):
             rep_seed = base_seed + rep * 100
             G, base_traffic = load_sndlib(topo_name, seed=rep_seed, headroom_factor=1.5)
@@ -187,6 +252,9 @@ def run_traffic_uncertainty_campaign(
                     "replicate": rep,
                     "topology": topo_name,
                     "budget": B,
+                    "failure_model": FAILURE_MODEL,
+                    "traffic_perturbation_seed": rep_seed,
+                    "is_canonical": False,
                     "hlp_traffic_avail": sim_hlp.traffic_availability,
                     "ta_traffic_avail": sim_ta.traffic_availability,
                     "delta": sim_ta.traffic_availability - sim_hlp.traffic_availability,
@@ -199,19 +267,23 @@ def run_traffic_uncertainty_campaign(
     df_raw = pd.DataFrame(raw_rows)
     df_raw.to_csv(os.path.join(out_dir, "traffic_uncertainty_raw.csv"), index=False)
 
-    # Statistical summary
+    # Statistical summary over the perturbed family only; the canonical run
+    # is the reference, not a member of the family.
+    perturbed = df_raw[~df_raw["is_canonical"].astype(bool)]
     summary_rows = []
-    for (topo, B), group in df_raw.groupby(["topology", "budget"]):
+    for (topo, B), group in perturbed.groupby(["topology", "budget"]):
         a = group["hlp_traffic_avail"].values
         b = group["ta_traffic_avail"].values
         diff = b - a
-        t_stat, p_val = stats.ttest_rel(b, a, alternative="greater")
-        w_stat, w_p = stats.wilcoxon(b, a, alternative="greater") if not np.all(diff == 0) else (0, 1.0)
+        # Two-sided: the hypothesis is a difference between two methods.
+        t_stat, p_val = stats.ttest_rel(b, a, alternative="two-sided")
+        w_stat, w_p = stats.wilcoxon(b, a, alternative="two-sided") if not np.all(diff == 0) else (0, 1.0)
         cohens_d = np.mean(diff) / (np.std(diff, ddof=1) + 1e-12)
 
         summary_rows.append({
             "topology": topo,
             "budget": B,
+            "failure_model": FAILURE_MODEL,
             "n_replicates": len(group),
             "mean_hlp": np.mean(a),
             "mean_ta": np.mean(b),
@@ -222,6 +294,11 @@ def run_traffic_uncertainty_campaign(
             "wilcoxon_p": w_p,
             "cohens_d": cohens_d,
             "significant_at_05": bool(p_val < 0.05),
+            # The aggregate summarises the perturbed family; the canonical
+            # (unperturbed) run that accompanies it is identified by the
+            # sentinel seed and is reported in the raw CSV.
+            "traffic_perturbation_seed": CANONICAL_SEED,
+            "is_canonical": False,
         })
 
     df_summary = pd.DataFrame(summary_rows)

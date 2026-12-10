@@ -1,0 +1,61 @@
+{
+  "command_line": "experiments/run_canonical_campaign.py --out-dir results/canonical",
+  "argv": [
+    "experiments/run_canonical_campaign.py",
+    "--out-dir",
+    "results/canonical"
+  ],
+  "python_version": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 94 Stepping 3, GenuineIntel",
+  "numpy_version": "2.5.3",
+  "pandas_version": "3.0.6",
+  "scipy_version": "1.18.1",
+  "git_commit": "18018f086a2708d070ca475cb5429c787d2de4c0",
+  "elapsed_seconds": 979.1114430427551,
+  "seeds": {
+    "seed": 42,
+    "crn_seed": 12345,
+    "n_perturbations": 20,
+    "perturbation_std": 0.2,
+    "canonical_perturbation_seed_sentinel": -1
+  },
+  "configuration": {
+    "topologies": [
+      "abilene",
+      "geant",
+      "germany50",
+      "nobel-eu"
+    ],
+    "budgets": [
+      2,
+      4,
+      6,
+      8
+    ],
+    "baselines": [
+      "LFC_Only",
+      "Random",
+      "HLP_2020",
+      "Max_Traffic",
+      "Max_Traffic_Cap",
+      "C_TA_HLP",
+      "Optimal_ILP"
+    ],
+    "failure_models": [
+      "SLF",
+      "SRLG"
+    ],
+    "headroom_factors": [
+      1.1,
+      1.25,
+      1.5,
+      2.0
+    ],
+    "dataset": "sndlib",
+    "estimands": [
+      "unconditional"
+    ]
+  }
+}

@@ -51,7 +51,7 @@ from src.evaluator_srlg import (
     SRLGTopologyData,
     generate_synthetic_srlgs,
 )
-from src.utils import ensure_dir, get_logger
+from src.utils import ensure_dir, get_logger, stable_seed
 
 log = get_logger("evaluator_campaign")
 
@@ -255,7 +255,7 @@ def run_srlg_campaign(config: ExperimentConfig, srlgs: List, srlg_probs: List,
                     if baseline_name not in SRLG_BASELINE_SELECTORS:
                         continue
                     for rep in range(config.n_perturbations):
-                        pert_seed = config.seed + 10000 + rep * 100 + hash(topology_name) % 100
+                        pert_seed = config.seed + 10000 + rep * 100 + stable_seed(topology_name) % 100
                         result = run_single_experiment_srlg(
                             topology_name, budget, baseline_name, config,
                             replicate_idx=rep,
@@ -271,7 +271,7 @@ def run_srlg_campaign(config: ExperimentConfig, srlgs: List, srlg_probs: List,
                 for baseline_name in ["HLP_2020", "Max_Traffic", "C_TA_HLP"]:
                     if baseline_name not in SRLG_BASELINE_SELECTORS:
                         continue
-                    base_seed = config.seed + hash(topology_name) % 10000
+                    base_seed = config.seed + stable_seed(topology_name)
                     graph, base_traffic = load_topology_with_traffic(
                         topology_name, seed=base_seed, headroom_factor=hf
                     )
@@ -346,7 +346,7 @@ def run_srlg_campaign_per_topo(
                     if baseline_name not in SRLG_BASELINE_SELECTORS:
                         continue
                     for rep in range(config.n_perturbations):
-                        pert_seed = config.seed + 10000 + rep * 100 + hash(topology_name) % 100
+                        pert_seed = config.seed + 10000 + rep * 100 + stable_seed(topology_name) % 100
                         result = run_single_experiment_srlg(
                             topology_name, budget, baseline_name, config,
                             replicate_idx=rep,
@@ -365,7 +365,7 @@ def run_srlg_campaign_per_topo(
                 for baseline_name in ["HLP_2020", "Max_Traffic", "C_TA_HLP"]:
                     if baseline_name not in SRLG_BASELINE_SELECTORS:
                         continue
-                    base_seed = config.seed + hash(topology_name) % 10000
+                    base_seed = config.seed + stable_seed(topology_name)
                     graph, base_traffic = load_topology_with_traffic(
                         topology_name, seed=base_seed, headroom_factor=hf
                     )
@@ -489,7 +489,7 @@ def main():
                 all_srlgs = {}
                 all_srlg_probs = {}
                 for topo_name in config.topology_names:
-                    base_seed = config.seed + hash(topo_name) % 10000
+                    base_seed = config.seed + stable_seed(topo_name)
                     graph, _ = load_topology_with_traffic(topo_name, seed=base_seed)
                     srlgs_topo, probs_topo = generate_synthetic_srlgs(
                         graph, seed=config.seed
