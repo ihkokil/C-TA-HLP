@@ -571,8 +571,17 @@ def main():
             if len(subset) == 0:
                 continue
             
-            for model in subset.get('failure_model', pd.Series(['SLF'])).unique():
-                model_subset = subset[subset.get('failure_model', 'SLF') == model]
+            # Handle missing failure_model column (smoke mode only runs SLF)
+            if 'failure_model' in subset.columns:
+                models = subset['failure_model'].unique()
+            else:
+                models = ['SLF']
+            
+            for model in models:
+                if 'failure_model' in subset.columns:
+                    model_subset = subset[subset['failure_model'] == model]
+                else:
+                    model_subset = subset
                 row_hlp = model_subset[model_subset['baseline'] == 'HLP_2020']
                 row_cta = model_subset[model_subset['baseline'] == 'C_TA_HLP']
                 
