@@ -6,8 +6,10 @@
     "runner_image_version": "20261129.29.1"
   },
   "failed_steps": [],
-  "finished_at": null,
-  "jobs": {},
+  "finished_at": "2026-12-10T16:41:01.373812+00:00",
+  "jobs": {
+    "Fast Tier Validation": "success"
+  },
   "ref": "refs/heads/revision/q1",
   "reporting_code_files": [
     "archive/v0_submission/IEEEtran.cls",
@@ -88,6 +90,6 @@
   "run_url": "https://github.com/ihkokil/C-TA-HLP/actions/runs/48595610059",
   "sha": "288cb5a2ef79ceb6089eb0d71afc56b106668c7f",
   "started_at": "2026-12-10T16:40:16.769098+00:00",
-  "state": "running",
+  "state": "success",
   "workflow": "C-TA-HLP Reproducibility"
 }
