@@ -52,6 +52,7 @@ from src.evaluator_srlg import (  # noqa: E402
 )
 from src.selection import greedy_select, variant_delivered_fraction  # noqa: E402
 from src.utils import ensure_dir, get_logger, stable_seed  # noqa: E402
+from experiments.cli_support import add_execution_arguments, select_topologies, stable_seed  # noqa: E402
 
 log = get_logger("mechanism_diagnostics")
 
@@ -159,8 +160,20 @@ def main() -> int:
                         default=[42, 43, 44, 45, 46])
     parser.add_argument("--headroom-factor", type=float, default=1.5)
     parser.add_argument("--dataset", default="sndlib")
-    parser.add_argument("--out-dir", default=os.path.join(ROOT, "results", "canonical"))
+    parser.add_argument("--out-dir", "--out", dest="out_dir",
+                        default=os.path.join(ROOT, "results", "canonical"))
+    add_execution_arguments(parser)
     args = parser.parse_args()
+
+    if args.mode == "smoke":
+        if args.cell_selector is None and args.shard is None:
+            args.topologies = ["abilene"]
+        args.budgets = [2]
+        args.failure_models = ["SLF"]
+        args.canonical_seeds = [42]
+    args.topologies = select_topologies(
+        args.topologies, selector=args.cell_selector, shard=args.shard
+    )
 
     ensure_dir(args.out_dir)
     t0 = time.time()

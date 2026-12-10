@@ -52,6 +52,7 @@ from src.evaluator_srlg import (
     generate_synthetic_srlgs,
 )
 from src.utils import ensure_dir, get_logger, stable_seed
+from experiments.cli_support import add_execution_arguments, select_topologies
 
 log = get_logger("evaluator_campaign")
 
@@ -421,14 +422,29 @@ def main():
     parser.add_argument("--n-perturbations", type=int, default=20)
     parser.add_argument("--perturbation-std", type=float, default=0.20)
     parser.add_argument("--headroom-factors", type=float, nargs="+", default=[1.1, 1.25, 1.5, 2.0])
-    parser.add_argument("--out-dir", type=str, default="results/evaluator")
+    parser.add_argument("--out-dir", "--out", dest="out_dir",
+                        type=str, default="results/evaluator")
     parser.add_argument("--run-validation", action="store_true", default=True)
     parser.add_argument("--skip-main", action="store_true", help="Skip main campaign, only generate tables")
     parser.add_argument("--failure-model", choices=["SLF", "SRLG", "IBF"], default="SLF",
                         help="Failure model to use")
     parser.add_argument("--srlg-file", type=str, default=None,
                         help="JSON file with SRLG definitions (list of edge sets)")
+    add_execution_arguments(parser)
     args = parser.parse_args()
+    if args.mode == "smoke":
+        if args.cell_selector is None and args.shard is None:
+            args.topologies = ["abilene"]
+        args.budgets = [2]
+        args.trials = 2
+        args.replicates = 1
+        args.estimands = ["unconditional"]
+        args.n_perturbations = 1
+        args.headroom_factors = [1.5]
+        args.failure_model = "SLF"
+    args.topologies = select_topologies(
+        args.topologies, selector=args.cell_selector, shard=args.shard
+    )
     
     config = ExperimentConfig(
         topology_names=args.topologies,

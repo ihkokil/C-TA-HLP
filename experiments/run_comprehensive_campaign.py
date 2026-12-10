@@ -49,6 +49,7 @@ from src.protection import (
 from src.simulator import simulate_failures
 from src.sndlib import load_sndlib
 from src.utils import ensure_dir, get_logger
+from experiments.cli_support import add_execution_arguments, select_topologies
 
 log = get_logger("comprehensive_campaign")
 
@@ -310,19 +311,46 @@ def run_traffic_uncertainty_campaign(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run comprehensive experiments for Q1 readiness.")
+    parser.add_argument("--topologies", nargs="+",
+                        default=["abilene", "geant", "germany50", "nobel-eu"])
+    parser.add_argument("--budgets", type=int, nargs="+", default=[2, 4, 6, 8])
     parser.add_argument("--trials", type=int, default=300)
     parser.add_argument("--replicates", type=int, default=19, help="Number of perturbed matrix replicates")
     parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility")
+    parser.add_argument("--out", type=str, default="results/comprehensive")
+    add_execution_arguments(parser)
     args = parser.parse_args()
 
+    if args.mode == "smoke":
+        if args.cell_selector is None and args.shard is None:
+            args.topologies = ["abilene"]
+        args.budgets = [2]
+        args.trials = 2
+        args.replicates = 1
+    args.topologies = select_topologies(
+        args.topologies, selector=args.cell_selector, shard=args.shard
+    )
+
     print("=== Step 1: Baseline & Optimality Gap Campaign ===")
-    run_baseline_and_optimality_campaign(num_trials=args.trials, seed=args.seed)
+    run_baseline_and_optimality_campaign(
+        topologies=args.topologies, budgets=args.budgets, num_trials=args.trials,
+        seed=args.seed, out_dir=os.path.join(args.out, "baseline"),
+    )
 
     print("=== Step 2: Capacity Headroom Sensitivity ===")
-    run_headroom_sensitivity(num_trials=args.trials, seed=args.seed)
+    run_headroom_sensitivity(
+        topologies=args.topologies, headroom_factors=[1.5] if args.mode == "smoke"
+        else [1.1, 1.25, 1.5, 2.0],
+        budget=args.budgets[0], num_trials=args.trials, seed=args.seed,
+        out_dir=os.path.join(args.out, "headroom"),
+    )
 
     print("=== Step 3: Multi-Matrix Traffic Uncertainty Campaign ===")
-    run_traffic_uncertainty_campaign(n_replicates=args.replicates, num_trials=args.trials, base_seed=args.seed)
+    run_traffic_uncertainty_campaign(
+        topologies=args.topologies, budgets=args.budgets,
+        n_replicates=args.replicates, num_trials=args.trials,
+        base_seed=args.seed, out_dir=os.path.join(args.out, "traffic_uncertainty"),
+    )
 
     print("=== All comprehensive experiments completed successfully! ===")
 

@@ -162,6 +162,27 @@ pytest -v
 
 All 41 unit and integration tests should pass (`41 passed`).
 
+### Reproducibility Commands
+
+The GitHub Actions environment uses the exact versions in `requirements.lock`
+and Python 3.12.16. Reproducibility commands keep generated files under the
+selected output directory:
+
+```bash
+make smoke OUT=reproduction-output/smoke
+make test OUT=reproduction-output/test
+make all OUT=reproduction-output/all
+```
+
+Equivalent module commands are `python -m scripts.reproduce smoke`,
+`python -m scripts.reproduce test`, and `python -m scripts.reproduce all`.
+`smoke` runs a reduced deterministic invocation of every experiment entry
+point; `test` runs the full pytest suite; `all` runs both before rebuilding the
+canonical campaign, generated tables and figures, and resolved archived
+manuscript claims. Use `--out PATH` with the module command or `OUT=PATH` with
+Make to choose the output root. A confirmatory run is not available until its
+seed set and preregistration have been frozen.
+
 ---
 
 ## 6. Reproducing Paper Experiments

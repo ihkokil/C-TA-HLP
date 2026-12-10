@@ -83,6 +83,7 @@ from src.evaluator_srlg import (
 )
 from src.selection import candidate_weight
 from src.utils import ensure_dir, get_logger, stable_seed
+from experiments.cli_support import add_execution_arguments, select_topologies
 
 log = get_logger("canonical_campaign")
 
@@ -797,6 +798,7 @@ def environment_metadata(args, elapsed_s: float) -> Dict:
             "headroom_factors": args.headroom_factors,
             "dataset": args.dataset,
             "estimands": args.estimands,
+            "seed_set_id": args.seed_set,
         },
     }
 
@@ -818,17 +820,50 @@ def main() -> int:
     parser.add_argument("--perturbation-std", type=float, default=0.20)
     parser.add_argument("--estimands", nargs="+", default=["unconditional"])
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--canonical-seeds", type=int, nargs="+", default=[42, 43, 44, 45, 46],
+    parser.add_argument("--canonical-seeds", type=int, nargs="+", default=None,
                         help="Base seeds for the canonical (unperturbed) evaluation. "
                              "The seed fixes the per-link failure-probability draw.")
+    parser.add_argument("--seed-set", default=None,
+                        help="Declared seed-set ID; only the configured exploratory set is available.")
     parser.add_argument("--crn-seed", type=int, default=12345)
     parser.add_argument("--stress-topologies", nargs="+", default=STRESS_TOPOLOGIES)
     parser.add_argument("--skip-stress", action="store_true")
     parser.add_argument("--stats-only", action="store_true",
                         help="Recompute the derived files from an existing "
                              "raw_results.csv without re-running the experiments.")
-    parser.add_argument("--out-dir", default=os.path.join(ROOT, "results", "canonical"))
+    parser.add_argument("--out-dir", "--out", dest="out_dir",
+                        default=os.path.join(ROOT, "results", "canonical"))
+    add_execution_arguments(parser)
     args = parser.parse_args()
+
+    with open(os.path.join(ROOT, "config", "seed_sets.json"), encoding="utf-8") as seed_file:
+        seed_sets = json.load(seed_file)
+    exploratory_seed_set = seed_sets["exploratory"]
+    if args.seed_set not in (None, exploratory_seed_set["id"]):
+        raise ValueError(
+            "The requested seed set is not configured for exploratory runs."
+        )
+    args.seed_set = exploratory_seed_set["id"]
+    configured_seeds = exploratory_seed_set["seeds"]
+    if args.canonical_seeds is not None and args.canonical_seeds != configured_seeds:
+        raise ValueError(
+            "Custom canonical seeds must be declared in config/seed_sets.json."
+        )
+    args.canonical_seeds = list(configured_seeds)
+
+    if args.mode == "smoke":
+        if args.cell_selector is None and args.shard is None:
+            args.topologies = ["abilene"]
+        args.budgets = [2]
+        args.baselines = ["LFC_Only", "C_TA_HLP", "Optimal_ILP"]
+        args.failure_models = ["SLF"]
+        args.headroom_factors = [1.5]
+        args.perturbations = 1
+        args.canonical_seeds = [configured_seeds[0]]
+        args.stress_topologies = ["ring20"]
+    args.topologies = select_topologies(
+        args.topologies, selector=args.cell_selector, shard=args.shard
+    )
 
     ensure_dir(args.out_dir)
     t_start = time.time()

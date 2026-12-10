@@ -27,6 +27,7 @@ from src.tbfh import compute_tbfh
 from src.dmpa_e import compute_dmpa_e
 from src.simulator import simulate_failures
 from src.utils import ensure_dir, get_logger
+from experiments.cli_support import add_execution_arguments, select_topologies
 
 log = get_logger("sweep")
 
@@ -260,7 +261,18 @@ def cli() -> None:
     ap.add_argument("--out", type=str, default=os.path.join(ROOT, "results"))
     ap.add_argument("--include-extended-baselines", action="store_true",
                     help="Also include TBFH and DMPA-e in the sweep (slower).")
+    add_execution_arguments(ap)
     args = ap.parse_args()
+    args.topologies = select_topologies(
+        args.topologies, selector=args.cell_selector, shard=args.shard
+    )
+    if args.mode == "smoke":
+        if args.cell_selector is None and args.shard is None:
+            args.topologies = ["Abilene.gml"]
+        args.budgets = [2]
+        args.trials = 2
+        args.replicates = 1
+        args.include_extended_baselines = False
     run_sweep(args.topologies, args.budgets, args.trials, args.seed, args.out,
               include_extended_baselines=args.include_extended_baselines,
               replicates=args.replicates, estimand=args.estimand)

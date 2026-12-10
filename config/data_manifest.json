@@ -1,0 +1,1440 @@
+{
+  "format_version": 1,
+  "files": [
+    {
+      "path": "data/gml/Aarnet.gml",
+      "bytes": 4585,
+      "sha256": "2d2c719f38c956fccb3a398858fc5ffaa5eb80e847f624680405e7c0bc3567ea"
+    },
+    {
+      "path": "data/gml/Abilene.gml",
+      "bytes": 3481,
+      "sha256": "6a62415e57c6480069ac208e20d40222df952f7ce1269c732ef9839dff8dfc25"
+    },
+    {
+      "path": "data/gml/Abvt.gml",
+      "bytes": 6353,
+      "sha256": "04d89dabcd092b3576ff304882868fb1e2fa3bf388940a4e9ce09709d98cdd3b"
+    },
+    {
+      "path": "data/gml/Aconet.gml",
+      "bytes": 5880,
+      "sha256": "b51ec25cfe825ddd9d299b508d1809b0e1ca08698a1011c4081a8c33578d131b"
+    },
+    {
+      "path": "data/gml/Agis.gml",
+      "bytes": 8088,
+      "sha256": "8ae9e577dd677b0e9cd5c9fc9ab7b4d70e6aa6d7c5787f49a9bb6d20b9da5ea1"
+    },
+    {
+      "path": "data/gml/Ai3.gml",
+      "bytes": 1580,
+      "sha256": "5e26e397c191d23f699a811a784de89da20f776753cad21a4608cd70667a3472"
+    },
+    {
+      "path": "data/gml/Airtel.gml",
+      "bytes": 4650,
+      "sha256": "b88912f3675fca360e836da80b322e3b4c102b228e4ecee77cc78500ba0b996f"
+    },
+    {
+      "path": "data/gml/Amres.gml",
+      "bytes": 8558,
+      "sha256": "4fc1f685e883d9017ebeb7a223417b4e9fd0c9e572290066b73b02a85b5b0c9b"
+    },
+    {
+      "path": "data/gml/Ans.gml",
+      "bytes": 5822,
+      "sha256": "a49da05767f056599514857e6b506c99548c0bddf1510ba703a90f51b9ad4067"
+    },
+    {
+      "path": "data/gml/Arn.gml",
+      "bytes": 6002,
+      "sha256": "76bd82128266fbf11ef0842d09447726faa181037d5565148522db9b62a67c0d"
+    },
+    {
+      "path": "data/gml/Arnes.gml",
+      "bytes": 11797,
+      "sha256": "74d3f6c0bcba5db0a97fec9430a215fdeed1ecd0795fd8d9f0613591562ed48b"
+    },
+    {
+      "path": "data/gml/Arpanet196912.gml",
+      "bytes": 1331,
+      "sha256": "1c2eb267e3facfb911779a4e42b7ff8973af32d62a160f4d8fb2c363b0ee36ef"
+    },
+    {
+      "path": "data/gml/Arpanet19706.gml",
+      "bytes": 2277,
+      "sha256": "bdb0b5c7af0a2f345814bda8532491c648bcbde616199ad585af8f1f95e1db05"
+    },
+    {
+      "path": "data/gml/Arpanet19719.gml",
+      "bytes": 4248,
+      "sha256": "42be773cfce5cd8b5fb880615c318d623392126cc7addb7bd1abcaad6b0ff949"
+    },
+    {
+      "path": "data/gml/Arpanet19723.gml",
+      "bytes": 5567,
+      "sha256": "1e1a6fdef787c67204d3fceea4967585fb44aa32d26530fa7e6c77b836a04481"
+    },
+    {
+      "path": "data/gml/Arpanet19728.gml",
+      "bytes": 6414,
+      "sha256": "80d475f372e064e4f62a48c88c8e3052940d63b896e28626c257c8412ab48933"
+    },
+    {
+      "path": "data/gml/AsnetAm.gml",
+      "bytes": 12931,
+      "sha256": "50056124e4a21450c2741a575eb86f34ea138aa6460c8e31c6d3282b700e86aa"
+    },
+    {
+      "path": "data/gml/Atmnet.gml",
+      "bytes": 7004,
+      "sha256": "19ba59cd2e2b45ac29e183afe927164a257452d02ebba9e20f06254251a62acd"
+    },
+    {
+      "path": "data/gml/AttMpls.gml",
+      "bytes": 8766,
+      "sha256": "9e9e8bbe6c912154c7823b4defd0628bf609571f6c4692ded8f6b457dda769e2"
+    },
+    {
+      "path": "data/gml/Azrena.gml",
+      "bytes": 4301,
+      "sha256": "7e41c8cdcfbe4626aaf4a9238dfad37fc7b00e804dbfa3168ab41e704bed1ddb"
+    },
+    {
+      "path": "data/gml/BackboneSerbiaMontenegro.gml",
+      "bytes": 1750,
+      "sha256": "26af8e73d3fc8ac4a580cc5735ffe674364063d612c28435d6143a56159a20e3"
+    },
+    {
+      "path": "data/gml/Bandcon.gml",
+      "bytes": 6485,
+      "sha256": "8402e496ee42d5d0798632203bf8429ce0702a310819dcae36ed247c9e26ece7"
+    },
+    {
+      "path": "data/gml/Basnet.gml",
+      "bytes": 2298,
+      "sha256": "7bdec5bb7f609bdd88070d4d629554cbc9edbaebb027bf05d207c43a8e33ef11"
+    },
+    {
+      "path": "data/gml/Bbnplanet.gml",
+      "bytes": 7591,
+      "sha256": "2856ee94a1045616306cc98005c94926f9a74a1f8a107e8d97513a79cea3ca7d"
+    },
+    {
+      "path": "data/gml/Bellcanada.gml",
+      "bytes": 16455,
+      "sha256": "c19cb183dff8515c171785860f343c9e59e1123aa7392f0dfd1cb509dbc225c9"
+    },
+    {
+      "path": "data/gml/Bellsouth.gml",
+      "bytes": 11007,
+      "sha256": "10aaf6c0cda89ba1c7ecfaa994d1dbd8ef7d5de47e1103aa529f5c66a7b4d4bb"
+    },
+    {
+      "path": "data/gml/Belnet.gml",
+      "bytes": 4166,
+      "sha256": "f72cb4a0a3ccab608fe2c56c6092aa9c1c8e9f8487b384973aa52c161079d349"
+    },
+    {
+      "path": "data/gml/Belnet2003.gml",
+      "bytes": 9960,
+      "sha256": "1b8d19b4a4d14eccdb8669eef1d2ee80d8daef628dfbe5f5d358cba917e8b77e"
+    },
+    {
+      "path": "data/gml/Belnet2004.gml",
+      "bytes": 9960,
+      "sha256": "ffdd4877b13c47a45a5d351efc7498c1611dc1bb8ea0c63014657913fc5f8abd"
+    },
+    {
+      "path": "data/gml/Belnet2005.gml",
+      "bytes": 10131,
+      "sha256": "e581c5b29d462186ea767e0c5fe06c00c7245e4bc9c6d26cb8e70d15d47a6fc0"
+    },
+    {
+      "path": "data/gml/Belnet2006.gml",
+      "bytes": 10131,
+      "sha256": "86df2bf14eacde1042556638075fb67ff02f6da993e5f0cb17788596cffeed95"
+    },
+    {
+      "path": "data/gml/Belnet2007.gml",
+      "bytes": 5805,
+      "sha256": "a87e92234b0e1a58be95268d261b32dee0e50178e7b01eef8bbf99fee0dcd655"
+    },
+    {
+      "path": "data/gml/Belnet2008.gml",
+      "bytes": 5805,
+      "sha256": "470cac4c9a6acedf9d853e77e918e13a9bf1da84ca7a292c6568e0e166f717fb"
+    },
+    {
+      "path": "data/gml/Belnet2009.gml",
+      "bytes": 5817,
+      "sha256": "dbee0a34d03fed64eb39564caeb076f6c83a3ea58aef2eefc5884d8c5ff7443a"
+    },
+    {
+      "path": "data/gml/Belnet2010.gml",
+      "bytes": 5881,
+      "sha256": "de64664a2b8f3af0459fd2cdefd34cbaf4ae6540769b0c6bf5cea1d82e56715f"
+    },
+    {
+      "path": "data/gml/BeyondTheNetwork.gml",
+      "bytes": 9983,
+      "sha256": "699db3fdd30e8ee3f852e9e0ca99bf24c5dbb81ebf2f8de598ecf38ace37e661"
+    },
+    {
+      "path": "data/gml/Bics.gml",
+      "bytes": 9717,
+      "sha256": "6405bcb0cc40fe3869ff2a1fc9eb29d4eef2cf1362251d69a789bc0648efc4da"
+    },
+    {
+      "path": "data/gml/Biznet.gml",
+      "bytes": 6018,
+      "sha256": "9e55382996fe386256241f2b4037b7717a3a51c4c272faab9fd34c16085de47f"
+    },
+    {
+      "path": "data/gml/Bren.gml",
+      "bytes": 10451,
+      "sha256": "66223d68b01998e116bcbe20f7c34534dfbdff86cae5a54c628b12c764b89ab4"
+    },
+    {
+      "path": "data/gml/BsonetEurope.gml",
+      "bytes": 3881,
+      "sha256": "f9554984ce5a600dd438ddaab153c08d80e2ccc9dba9aa6258acbb69aa60c9b1"
+    },
+    {
+      "path": "data/gml/BtAsiaPac.gml",
+      "bytes": 4484,
+      "sha256": "423768f490539a044f2564446e75b6e45c032709e6ac4de329d983bec684fbc5"
+    },
+    {
+      "path": "data/gml/BtEurope.gml",
+      "bytes": 5423,
+      "sha256": "a7c1cf40eba0bdd1b0ab1c8ffe44a4bc6aa209f16860ec65ea697ccc97390d04"
+    },
+    {
+      "path": "data/gml/BtLatinAmerica.gml",
+      "bytes": 8801,
+      "sha256": "6e4c0f8b9d7509015fd3467f24bab4a90e33deac22ce2ca5ed0ed1b793b7cf2b"
+    },
+    {
+      "path": "data/gml/BtNorthAmerica.gml",
+      "bytes": 9195,
+      "sha256": "aa7c5bef25ea4d9070ef7c45d1eb9c2a4bc1a4f04a07b79c3598e044de51c166"
+    },
+    {
+      "path": "data/gml/Canerie.gml",
+      "bytes": 7682,
+      "sha256": "674a03709cd0469c1860fea3f246c4bb8514f26d21bd31b31218bf227b28ef41"
+    },
+    {
+      "path": "data/gml/Carnet.gml",
+      "bytes": 12778,
+      "sha256": "282a6f3268cea921554ae19ddc029bbebf001e31056761fc60c2045b3bfea79c"
+    },
+    {
+      "path": "data/gml/Cernet.gml",
+      "bytes": 13486,
+      "sha256": "80d08006bf0b05518fc43e9e8070e999d7f5928b86a4e9aa02fe633a2a9a6a4a"
+    },
+    {
+      "path": "data/gml/Cesnet1993.gml",
+      "bytes": 3017,
+      "sha256": "d1a0b56ebb4fb53d1b50aa8b39faae6b59c94da632c94ac60f9bc34b96b3d4ea"
+    },
+    {
+      "path": "data/gml/Cesnet1997.gml",
+      "bytes": 3528,
+      "sha256": "994b0ec6c908ada9205a180a6aa05104d5f59d05dde221932b61fc61a22beb38"
+    },
+    {
+      "path": "data/gml/Cesnet1999.gml",
+      "bytes": 3709,
+      "sha256": "f07b959ea462a8b30925a86c20a091276f4b239a9d58ecd298f43e32503a028c"
+    },
+    {
+      "path": "data/gml/Cesnet2.gml",
+      "bytes": 3999,
+      "sha256": "0a76f13f1257de747fbb671d759abe1a7d7b1bec202996b8585a11068192fa6d"
+    },
+    {
+      "path": "data/gml/Cesnet2001.gml",
+      "bytes": 6378,
+      "sha256": "fbb73fa3ed615c9e1b8251126e6a61d655866c421681460bd4d69db32ff422b3"
+    },
+    {
+      "path": "data/gml/Cesnet200304.gml",
+      "bytes": 8342,
+      "sha256": "2acab07a7aeda1b95516e4c24686dc90b679cbf9e1d260ac4a88b95f94149ba2"
+    },
+    {
+      "path": "data/gml/Cesnet200511.gml",
+      "bytes": 8927,
+      "sha256": "efb5bf156c388c1f560466c617bd4678c1ae8d68f93955f5747a0b245beed648"
+    },
+    {
+      "path": "data/gml/Cesnet200603.gml",
+      "bytes": 8888,
+      "sha256": "e0f1a214e1f5013ba3daa16a25099364257a37c3f917bada7e489fddc6b95393"
+    },
+    {
+      "path": "data/gml/Cesnet200706.gml",
+      "bytes": 10188,
+      "sha256": "ac001a0aeeebee5c91049551dc9b01286098ccf856763b17538d5e018a702053"
+    },
+    {
+      "path": "data/gml/Cesnet201006.gml",
+      "bytes": 12996,
+      "sha256": "fdf1d0309e533ac3403dab2dd48a457bbca89b0054d6ae038e74298f84d34c40"
+    },
+    {
+      "path": "data/gml/Chinanet.gml",
+      "bytes": 10557,
+      "sha256": "eb6321859865c4453e30cb4f077f878bf267f508cde5fe98777457ba58bf11ae"
+    },
+    {
+      "path": "data/gml/Claranet.gml",
+      "bytes": 3479,
+      "sha256": "e2c58e43d8c1bcf5b79f826c54fe04865ec1a88e4ac7207ff63ad9df34e0f52b"
+    },
+    {
+      "path": "data/gml/Cogentco.gml",
+      "bytes": 46885,
+      "sha256": "7bb74d02a384ecc0eb9702a7d819c83e51c5ea2a3b7b09ed4b8157ee47877e95"
+    },
+    {
+      "path": "data/gml/Colt.gml",
+      "bytes": 42122,
+      "sha256": "2f93bf08a03971202163fda09e26c05a637832caa97ddf7901c7949cf19574d1"
+    },
+    {
+      "path": "data/gml/Columbus.gml",
+      "bytes": 16153,
+      "sha256": "5b3f370197241549dc712350f8772d88c08b26fd7af6b6747ed2e9e8b7e93364"
+    },
+    {
+      "path": "data/gml/Compuserve.gml",
+      "bytes": 4132,
+      "sha256": "8eebc5112285629cb9541b03a567862cea5730357af3bf6dc3a8300a9bdb2821"
+    },
+    {
+      "path": "data/gml/CrlNetworkServices.gml",
+      "bytes": 9421,
+      "sha256": "01027bd92c0dd06c83a70dbb6166f7bb9099b3c2329184fbb4a9bec225bd7418"
+    },
+    {
+      "path": "data/gml/Cudi.gml",
+      "bytes": 11094,
+      "sha256": "0460406ff1b5ae231040315ec6d6da632a25ed85f370bdf5a7fce5cb71f82c4c"
+    },
+    {
+      "path": "data/gml/Cwix.gml",
+      "bytes": 8464,
+      "sha256": "ca9e85915d23007def31d030410e950f2b68b74dc272d32b72805aee04089050"
+    },
+    {
+      "path": "data/gml/Cynet.gml",
+      "bytes": 6978,
+      "sha256": "4729269b4e08cf1b2c088b5a798eb903fb2d680eae2898a87f8f2c47a085d90d"
+    },
+    {
+      "path": "data/gml/Darkstrand.gml",
+      "bytes": 6087,
+      "sha256": "82deec633c6abd64335bc4914499f6be48c3cd2bdfb82e113ab23ffc8e6014bb"
+    },
+    {
+      "path": "data/gml/Dataxchange.gml",
+      "bytes": 2821,
+      "sha256": "8479583149c03cf7a6975ef547256e5f6f8b22ff3042a3daabe53f2aead264fc"
+    },
+    {
+      "path": "data/gml/Deltacom.gml",
+      "bytes": 25212,
+      "sha256": "171a23bc59a5a57063b756ef17f8033956de52c65a990fc4194e33049df862e6"
+    },
+    {
+      "path": "data/gml/DeutscheTelekom.gml",
+      "bytes": 9016,
+      "sha256": "59268de1963e02f502b5425c109c15c2077a5b137ca31026b50960fba53a6c36"
+    },
+    {
+      "path": "data/gml/DeutscheTelekomIpTransitIpPopsOnly.gml",
+      "bytes": 7518,
+      "sha256": "2c15449eaa87861c8cba136c5ff837236b54dd11e047eb6dcb8f6a809f16e80a"
+    },
+    {
+      "path": "data/gml/Dfn.gml",
+      "bytes": 11900,
+      "sha256": "7a807ebcce00bd9a3c645fddc8024471dc7c4b44860cf35e596367e6a35b397c"
+    },
+    {
+      "path": "data/gml/DialtelecomCz.gml",
+      "bytes": 34357,
+      "sha256": "23c8c1a3650e5d6f8b076d66492a25c111d6145588276509527b0cff3a148f17"
+    },
+    {
+      "path": "data/gml/Digex.gml",
+      "bytes": 9044,
+      "sha256": "50249e91c64436d52a7a123d0c90616e0a9ef91924fb38f7057cbd72e747167e"
+    },
+    {
+      "path": "data/gml/Easynet.gml",
+      "bytes": 4007,
+      "sha256": "f3e80bc46d31452db3ac5c065052c4a1c06ff85deb100b991d0b0159761c1ae2"
+    },
+    {
+      "path": "data/gml/Eenet.gml",
+      "bytes": 4519,
+      "sha256": "14d311273ac7dd324e107c406c16c163cbc404c71bd17a23327343902e3d8bc8"
+    },
+    {
+      "path": "data/gml/EliBackbone.gml",
+      "bytes": 4907,
+      "sha256": "9a472e79f6f8876ab69de961947ac03a7b7a7265bdb0030d68f1d2fb4f5cedcf"
+    },
+    {
+      "path": "data/gml/Epoch.gml",
+      "bytes": 2212,
+      "sha256": "c0ded6d1d13807838363c2e069b69d59a81250b61c69fe85310c379d221e2630"
+    },
+    {
+      "path": "data/gml/Ernet.gml",
+      "bytes": 5599,
+      "sha256": "eff3a0dbcdc1a08f9d05e5f5840d5c6be48d374adc0eb77fb4b9656a05f383c6"
+    },
+    {
+      "path": "data/gml/Esnet.gml",
+      "bytes": 11534,
+      "sha256": "53b2aeb525b9158ced1d9323a54a70cd589ba9943c43a13a07614acc50ce8fad"
+    },
+    {
+      "path": "data/gml/Eunetworks.gml",
+      "bytes": 3473,
+      "sha256": "b3e1b2b9c37c50aee6e9cd726c6d7d0624ccb57cc6d1c13be8aeee6a370b709e"
+    },
+    {
+      "path": "data/gml/Evolink.gml",
+      "bytes": 8091,
+      "sha256": "47ad80d79d9958c81c67b60935f50e3e1c1f7c943853d68917b19f7a1550b350"
+    },
+    {
+      "path": "data/gml/Fatman.gml",
+      "bytes": 3787,
+      "sha256": "71873be5a6276ce3e846c2e5576d68e6c452b2acc1d6e4f07784743bf8619b45"
+    },
+    {
+      "path": "data/gml/Fccn.gml",
+      "bytes": 6360,
+      "sha256": "0a85d733b988f2ef637c7470cfbd0910b1f1150b48af493c89e1f50a8f67eed4"
+    },
+    {
+      "path": "data/gml/Forthnet.gml",
+      "bytes": 12734,
+      "sha256": "720966e685680cc85d34df01ae3ea5d2028d02628dc16d6a02ebd077ea7690f5"
+    },
+    {
+      "path": "data/gml/Funet.gml",
+      "bytes": 7209,
+      "sha256": "6f9760af91e0f66961b4fe96238ceb8e5c01921f55852176518c12dd024a42a6"
+    },
+    {
+      "path": "data/gml/Gambia.gml",
+      "bytes": 7699,
+      "sha256": "c9dab7b90f6d1e9c699b7301f87005d572847f53f62d63d86804a2bdd2da4b8b"
+    },
+    {
+      "path": "data/gml/Garr.gml",
+      "bytes": 10943,
+      "sha256": "761dc1b8be48d0ef1d3d8ddf06681eb45e9c744fe5715783f79c62008a7dcb9b"
+    },
+    {
+      "path": "data/gml/Garr199901.gml",
+      "bytes": 3690,
+      "sha256": "1dcdb3bfc6e9397d735fa30d1f1e31483dfae82cf856b06c48431b1323a6c0ee"
+    },
+    {
+      "path": "data/gml/Garr199904.gml",
+      "bytes": 4953,
+      "sha256": "c5166c1900711b01c5a81b332d9b0cc7058d678ec312746a02636dda2a53c70f"
+    },
+    {
+      "path": "data/gml/Garr199905.gml",
+      "bytes": 4952,
+      "sha256": "605fcbc425f255fdb38101436da6a424f84c7ca3d6ab6bdc89fa4059a43c11ce"
+    },
+    {
+      "path": "data/gml/Garr200004.gml",
+      "bytes": 4836,
+      "sha256": "add1e9e1d4e59a1fb4c1d16bc020f14a558819e3f3ff86e37d4d716405d247ee"
+    },
+    {
+      "path": "data/gml/Garr200109.gml",
+      "bytes": 4836,
+      "sha256": "9edecda9140d7eaf1a5ec8415d2a7f81a1e8cecb947f362c257dcdccacfdf793"
+    },
+    {
+      "path": "data/gml/Garr200112.gml",
+      "bytes": 5125,
+      "sha256": "1d5982b7015b28efef9bb7e50647d5c743727d2ba6387c805273dec791d25dda"
+    },
+    {
+      "path": "data/gml/Garr200212.gml",
+      "bytes": 5574,
+      "sha256": "9a908f9ea4926d4687f488c03baecc9de533cbbe72303bcfb4f90dcabd19ce08"
+    },
+    {
+      "path": "data/gml/Garr200404.gml",
+      "bytes": 4836,
+      "sha256": "df451bff77506afae9cc10a5700708f3bf5430b4a702a425fa8c0950005f25db"
+    },
+    {
+      "path": "data/gml/Garr200902.gml",
+      "bytes": 15703,
+      "sha256": "08e0e8237e5e3895937f774068f83e9e8d38b13684f6c62c83a7c00fd7701fc2"
+    },
+    {
+      "path": "data/gml/Garr200908.gml",
+      "bytes": 15714,
+      "sha256": "d26584de748bcc945f6391c7b7c36d537d4088d69896ed205e7a43e1be340719"
+    },
+    {
+      "path": "data/gml/Garr200909.gml",
+      "bytes": 15939,
+      "sha256": "804ecec36822742e29bb52a960523766cc4b88635b7020f9526b1cbc24a70462"
+    },
+    {
+      "path": "data/gml/Garr200912.gml",
+      "bytes": 15708,
+      "sha256": "50459d8c227e2998b285e0c5cd56653d07bf19635ba9f329f360414e29797d74"
+    },
+    {
+      "path": "data/gml/Garr201001.gml",
+      "bytes": 15700,
+      "sha256": "0ebf8dd5ecc7a294bd43cb2dc2ddbc4e1f67f97316087e5b569922f54c6794b6"
+    },
+    {
+      "path": "data/gml/Garr201003.gml",
+      "bytes": 16065,
+      "sha256": "57c0aac4399acc47e0d844516c1272f144fdcf56e854ea2f27d74f109dc6787a"
+    },
+    {
+      "path": "data/gml/Garr201004.gml",
+      "bytes": 16368,
+      "sha256": "52d369b00bcca88a37fb1623c43c66393434ab01ed4efeb054c204a224584d31"
+    },
+    {
+      "path": "data/gml/Garr201005.gml",
+      "bytes": 16621,
+      "sha256": "c986af46d6e240410fc00b7c5e8f63d16f4cfbb845368de524831f32f3cfdb8c"
+    },
+    {
+      "path": "data/gml/Garr201007.gml",
+      "bytes": 16893,
+      "sha256": "5f01322766009f3ac29ab43b3fb73f139af35975af5289eff437254cdd025e8a"
+    },
+    {
+      "path": "data/gml/Garr201008.gml",
+      "bytes": 16893,
+      "sha256": "fa838005b0b14b3eee89ec81337eff5c9750980439b3dfeffeb2e98391fe456c"
+    },
+    {
+      "path": "data/gml/Garr201010.gml",
+      "bytes": 17148,
+      "sha256": "548cbc630872e18356fda38f91d8dfd2bada139b8401baeeb2860fe77f635160"
+    },
+    {
+      "path": "data/gml/Garr201012.gml",
+      "bytes": 17144,
+      "sha256": "1c067d07992e46b4ae90687235f64c18142a5b1a6b700e828098e45ff86a9a6f"
+    },
+    {
+      "path": "data/gml/Garr201101.gml",
+      "bytes": 16967,
+      "sha256": "7e98a68994ca0fb481c42fe94c9d46ff039bf10e07f7fe332957eb48168eb91e"
+    },
+    {
+      "path": "data/gml/Garr201102.gml",
+      "bytes": 17189,
+      "sha256": "2b9024dc883e2d88bf158b33db9b60cba769ccce86e9ac4afddf9e7cb14e02ca"
+    },
+    {
+      "path": "data/gml/Garr201103.gml",
+      "bytes": 17695,
+      "sha256": "a22ccc0a7f5d4a452385d0aa55a5e46b8db47a212626a57d19ed5e0d92866289"
+    },
+    {
+      "path": "data/gml/Garr201104.gml",
+      "bytes": 18015,
+      "sha256": "9e2a31e8a0d4756818102cdd40c6cb5cf1caa4087558b62c9b1275f7bb0547f1"
+    },
+    {
+      "path": "data/gml/Garr201105.gml",
+      "bytes": 18149,
+      "sha256": "1a2f48c300ed858f3a9308ca72c9e0f22f90167913f1064e7194f905b5917f2e"
+    },
+    {
+      "path": "data/gml/Garr201107.gml",
+      "bytes": 18281,
+      "sha256": "d78bd8bfbe693a0dcc0acbf64cded39a08d974b08074db6b493b9a34552ece0d"
+    },
+    {
+      "path": "data/gml/Garr201108.gml",
+      "bytes": 18284,
+      "sha256": "0f2de57986bd5a1df0fac366d28e33f122774f7334209bc22845ebaa586f81da"
+    },
+    {
+      "path": "data/gml/Garr201109.gml",
+      "bytes": 18416,
+      "sha256": "ca65b30c469d028562691f38ab8cbceeaabe39491be2a2abf2bcd9a3a778188e"
+    },
+    {
+      "path": "data/gml/Garr201110.gml",
+      "bytes": 18549,
+      "sha256": "b0b347d3620438d91e255d634f300a8b018d8fdedb2bee24ebbc068236187fe6"
+    },
+    {
+      "path": "data/gml/Garr201111.gml",
+      "bytes": 18641,
+      "sha256": "24a086f78d125070fd1e8ce277835f647718cbdc490013f0e47f35728b215e2b"
+    },
+    {
+      "path": "data/gml/Garr201112.gml",
+      "bytes": 19029,
+      "sha256": "ca7b717dbb8a0c881a7b6d6de2421990c4212193937dd4ec4c160f450799177c"
+    },
+    {
+      "path": "data/gml/Garr201201.gml",
+      "bytes": 19008,
+      "sha256": "6317c6dd0bc16f5ed5fdeee796cd723a829abc057f1744a32fec5cf8afdf1b4f"
+    },
+    {
+      "path": "data/gml/Gblnet.gml",
+      "bytes": 1953,
+      "sha256": "e02bf7c8416c67241572c0eb2a3d1adc5f19d4c298d20a53b0df68e735a21b05"
+    },
+    {
+      "path": "data/gml/Geant.gml",
+      "bytes": 8975,
+      "sha256": "f4d31d65ba45594053d86ef604068386b59b4205b2ec363e9cc5a528b429c227"
+    },
+    {
+      "path": "data/gml/Geant2001.gml",
+      "bytes": 9956,
+      "sha256": "1010ea3efd6fd63ec2b986a4f4d173c8fbdf496f12722d6cccf6953f64837114"
+    },
+    {
+      "path": "data/gml/Geant2009.gml",
+      "bytes": 13565,
+      "sha256": "ae6c4bd332a0e39dbad0baa4e0d6beaa65a913dc832662e4705625ea3dcb2a9c"
+    },
+    {
+      "path": "data/gml/Geant2010.gml",
+      "bytes": 13207,
+      "sha256": "55a195e20435029639109a0b99b12fbb3abda3e191f0244d7a7b7b03d20c10ae"
+    },
+    {
+      "path": "data/gml/Geant2011.gml",
+      "bytes": 11868,
+      "sha256": "a7d263c12fcc697d3fc654593efd4bc80f31d5d0797234ccac73f460971bcee7"
+    },
+    {
+      "path": "data/gml/Geant2012.gml",
+      "bytes": 11953,
+      "sha256": "5259257d6a81e501b4a6f428f4a325ead342d212e3b4c43ac0577bdce69be7f3"
+    },
+    {
+      "path": "data/gml/Getnet.gml",
+      "bytes": 2523,
+      "sha256": "bc7390bf2c014ae82de7978feaad175af15d0386a403682222e7283aa1ab3ec8"
+    },
+    {
+      "path": "data/gml/Globalcenter.gml",
+      "bytes": 6220,
+      "sha256": "036288c5bc95979e4c0565e464f2d802daddf295aeca107c099d169ec925d95a"
+    },
+    {
+      "path": "data/gml/Globenet.gml",
+      "bytes": 15466,
+      "sha256": "c86716c561f8b46dfed449d23eb7bd63f28905c5f6a7b26932a77a35456146fd"
+    },
+    {
+      "path": "data/gml/Goodnet.gml",
+      "bytes": 6475,
+      "sha256": "34476aff347e3460906a21436f6efa2e10623b42671d65453472a9c24189f359"
+    },
+    {
+      "path": "data/gml/Grena.gml",
+      "bytes": 4001,
+      "sha256": "852b7cd621455a4d84caeff152fe0a9f35cbaa230feb6819ad3c33f7b62787bf"
+    },
+    {
+      "path": "data/gml/Gridnet.gml",
+      "bytes": 4330,
+      "sha256": "fadcfd7ccf7547db7ba758d8721f87a660348e2a72d81da68cf0fc2a517b9df3"
+    },
+    {
+      "path": "data/gml/Grnet.gml",
+      "bytes": 11890,
+      "sha256": "3d49bb1366ebd37e7397b82b79eb2a795d2daf8bb12dad2ba0c3606aeb4bf9ce"
+    },
+    {
+      "path": "data/gml/GtsCe.gml",
+      "bytes": 38113,
+      "sha256": "e00fbd67ff739d9865132593f3273fd6c99f9820e7161fbfc049c84bb1dd89c0"
+    },
+    {
+      "path": "data/gml/GtsCzechRepublic.gml",
+      "bytes": 7269,
+      "sha256": "d768bd5796ce48563bf68d893cba084eceb20bd9c77d58a4cfe0cc7e6124bd2f"
+    },
+    {
+      "path": "data/gml/GtsHungary.gml",
+      "bytes": 6202,
+      "sha256": "668d4a8163650bfbf06425c338e141fe6c3704f73ad0b9f4ad3bc597a18c9892"
+    },
+    {
+      "path": "data/gml/GtsPoland.gml",
+      "bytes": 7362,
+      "sha256": "2032e15bb0213d863991a6f97d76b5d10611b24d0697fc9725a41d4e54e622de"
+    },
+    {
+      "path": "data/gml/GtsRomania.gml",
+      "bytes": 4706,
+      "sha256": "18d9da0525fcc49e503d1e1c71a3383e96ffedcb813b0d93d363b41b20d7f37a"
+    },
+    {
+      "path": "data/gml/GtsSlovakia.gml",
+      "bytes": 7184,
+      "sha256": "51d675de7292ad921ec2a6b481e715f9f378dc4b646d07e52486b4eaed3baa1a"
+    },
+    {
+      "path": "data/gml/Harnet.gml",
+      "bytes": 3824,
+      "sha256": "9fd2b531adefcadf6915bba97927ac07746b666072c8ca4104e3c24baad3fcf7"
+    },
+    {
+      "path": "data/gml/Heanet.gml",
+      "bytes": 2421,
+      "sha256": "c70e543fae531a1b1890890afa2f01e98e00303987e28da1e41c1b826a80fc1d"
+    },
+    {
+      "path": "data/gml/Hibernia.gml",
+      "bytes": 4247,
+      "sha256": "895ec99346a71cb64bedb6d6458501344ea581d96215fce59b1ce0c3f8019a9a"
+    },
+    {
+      "path": "data/gml/HiberniaCanada.gml",
+      "bytes": 3192,
+      "sha256": "a14039f6021008436cdfb0085aa79537182cb2fe249c62d099b03a910ec85e5a"
+    },
+    {
+      "path": "data/gml/HiberniaGlobal.gml",
+      "bytes": 14459,
+      "sha256": "0bbd179096096db1a54e6d869fae880b04f930be2851a8e4fa9cd970a40cb029"
+    },
+    {
+      "path": "data/gml/HiberniaIreland.gml",
+      "bytes": 2134,
+      "sha256": "30eb1a3e79fc5d187c78d9721777332f3b0a00f1a40026e149b9315be3cc5b80"
+    },
+    {
+      "path": "data/gml/HiberniaNireland.gml",
+      "bytes": 4392,
+      "sha256": "8c4b868e2c6608fe0b69129f3fd51de1ed6f59df2cdfc1d6bad6ddcda6a259a8"
+    },
+    {
+      "path": "data/gml/HiberniaUk.gml",
+      "bytes": 3712,
+      "sha256": "b32118bbcedfcb89c78744937727435d1557f9005db168c0775a9395769ac0c3"
+    },
+    {
+      "path": "data/gml/HiberniaUs.gml",
+      "bytes": 5674,
+      "sha256": "8d3be32c2785d69e41f541dcd95896b4b7377126f2d137d5701b10a677d62253"
+    },
+    {
+      "path": "data/gml/Highwinds.gml",
+      "bytes": 5746,
+      "sha256": "f075f534e888ee8f798374fbee1c53c7fc380fc69f311cc5dcf7530f178128ff"
+    },
+    {
+      "path": "data/gml/HostwayInternational.gml",
+      "bytes": 3795,
+      "sha256": "5dbc6da7c39394701e12d77dbd3b60f576867e58176fa8012937d5afc742e815"
+    },
+    {
+      "path": "data/gml/HurricaneElectric.gml",
+      "bytes": 5697,
+      "sha256": "d1bf960049d269c669b89a94b0ffe9b5c956843ff3a08a90af1a873e5e1e4c85"
+    },
+    {
+      "path": "data/gml/Ibm.gml",
+      "bytes": 5720,
+      "sha256": "1b7166567b9b740b73109ead3054c62866a79305e8a1c57e1278afdb0b26d755"
+    },
+    {
+      "path": "data/gml/Iij.gml",
+      "bytes": 11408,
+      "sha256": "393fa817058e28e252080908cdea7267422a62f1a86ce6982801f2015d6f1c2f"
+    },
+    {
+      "path": "data/gml/Iinet.gml",
+      "bytes": 4857,
+      "sha256": "de8950eb52e62fb295f7f4a9137552efcc5d168e4ffad3581ba15cc9bed2b24b"
+    },
+    {
+      "path": "data/gml/Ilan.gml",
+      "bytes": 3478,
+      "sha256": "50438fa0cb8275db466f3ad9f135b3aafc5d4a2212439aea3022b2ff8af042bf"
+    },
+    {
+      "path": "data/gml/IntNetworkmap.gml",
+      "bytes": 10795,
+      "sha256": "411e7c1a56912d61c115fb8a8727279ead5ab22b4ceb343e0c5fdd57a39696fa"
+    },
+    {
+      "path": "data/gml/Integra.gml",
+      "bytes": 7158,
+      "sha256": "b6a06c06128d2d32ff8af24c643a5afdbcdd25ac579b95f497c86aaea73b879f"
+    },
+    {
+      "path": "data/gml/Intellifiber.gml",
+      "bytes": 15421,
+      "sha256": "26da443c64ac1b7e959bc62a9fb382b797d61f61577cb7de4698a440e81bcd0d"
+    },
+    {
+      "path": "data/gml/Internet2.gml",
+      "bytes": 2504,
+      "sha256": "fc91480f18cf4e38786df64f51743564ccd305b2881204e47926bb386835f04b"
+    },
+    {
+      "path": "data/gml/Internetmci.gml",
+      "bytes": 9160,
+      "sha256": "5e816c545b7ab16868717bec4afb45ad6a711bc9fffc2d3f0d2723cf90990aea"
+    },
+    {
+      "path": "data/gml/Internode.gml",
+      "bytes": 13775,
+      "sha256": "2b4e5e37a359687713f25698f81caf6d5faf64272f5c14404bf7a5549a8c1eac"
+    },
+    {
+      "path": "data/gml/Interoute.gml",
+      "bytes": 25959,
+      "sha256": "6a8759b354825c46f02582a4407dd60cac214402855070755e18ea3f59e9a0c6"
+    },
+    {
+      "path": "data/gml/Intranetwork.gml",
+      "bytes": 8900,
+      "sha256": "db31ffc187d0a3669f0cf9e8b93c388dfe0cd73485c4219bbda88461f5285f39"
+    },
+    {
+      "path": "data/gml/Ion.gml",
+      "bytes": 24135,
+      "sha256": "b14683df96849b9924c74edeaba7b29a64c03ec3f8bd233aff73277befcec432"
+    },
+    {
+      "path": "data/gml/IowaStatewideFiberMap.gml",
+      "bytes": 6791,
+      "sha256": "bb0c89842bf47446e24cc8bfbad20ddb22bc814f5a33a2ad13a0ee50479a8fb4"
+    },
+    {
+      "path": "data/gml/Iris.gml",
+      "bytes": 13593,
+      "sha256": "2144010f2d40a6dbf3fc9e64602b65e34917c77a303b4cf0e68edd50ffdaa7f7"
+    },
+    {
+      "path": "data/gml/Istar.gml",
+      "bytes": 5906,
+      "sha256": "35ff0ab099d33f8651fbdba873d67dac956c5a6d707acd818afa0e69b93ce22b"
+    },
+    {
+      "path": "data/gml/Itnet.gml",
+      "bytes": 2523,
+      "sha256": "d5d6bc463c9faf5d6871925cf07705282b4c41f9fa91c2fa1900f248ff78da69"
+    },
+    {
+      "path": "data/gml/JanetExternal.gml",
+      "bytes": 2142,
+      "sha256": "94723593eb8bf5154be74ef070eadebec368f2a3773feef34236e6853d6db1c8"
+    },
+    {
+      "path": "data/gml/Janetbackbone.gml",
+      "bytes": 7915,
+      "sha256": "c650eb35799b6034f2bb809321be5b35d92f9605f512d747df32e0909e25425d"
+    },
+    {
+      "path": "data/gml/Janetlense.gml",
+      "bytes": 10657,
+      "sha256": "cfbe07aa46194febdb6ba3b9b342fc04f4d8f30412a02add9e4346957a3873e2"
+    },
+    {
+      "path": "data/gml/Jgn2Plus.gml",
+      "bytes": 3308,
+      "sha256": "dab9b023e8bd72357c929d4750a291e1c195a0ca752aa4c0df0d720b64ad0757"
+    },
+    {
+      "path": "data/gml/Karen.gml",
+      "bytes": 7750,
+      "sha256": "4d0add964c36585ce9bee6490a109216f6b082fc0a42c73b816308a096affaeb"
+    },
+    {
+      "path": "data/gml/Kdl.gml",
+      "bytes": 171759,
+      "sha256": "b4f40aa8ce207a8296c858aba83d5d2c4a6f18ded6a245e7a34b1fc1ad45288f"
+    },
+    {
+      "path": "data/gml/KentmanApr2007.gml",
+      "bytes": 8288,
+      "sha256": "6fcd6ba0da70f9641c95381a5f37485280d1dc229ff5f2789f410524950eed85"
+    },
+    {
+      "path": "data/gml/KentmanAug2005.gml",
+      "bytes": 10144,
+      "sha256": "a96e6d2a9cd80b8cc03c79fcc7b284f41525dbdd1054a4b9f4170f862c2e673c"
+    },
+    {
+      "path": "data/gml/KentmanFeb2008.gml",
+      "bytes": 9403,
+      "sha256": "f7b43e6e5a149528690e3844002f66bd925db98d74b36bd8c51d3ec3809991df"
+    },
+    {
+      "path": "data/gml/KentmanJan2011.gml",
+      "bytes": 11609,
+      "sha256": "7cb4b2d1fd12ddda786586cde3ff37f3568bfb92ca989691b5dbe9a2dd47f6e0"
+    },
+    {
+      "path": "data/gml/KentmanJul2005.gml",
+      "bytes": 5976,
+      "sha256": "be8c1f14b1226505a03aa6fb2f59787d59eccec141fe93db9c79661b61f59ae4"
+    },
+    {
+      "path": "data/gml/Kreonet.gml",
+      "bytes": 4174,
+      "sha256": "3d99f1597d21060cf8f7b2dcb86b48ff9527ca99fcbb0f1959cfa1ab5317645a"
+    },
+    {
+      "path": "data/gml/LambdaNet.gml",
+      "bytes": 7701,
+      "sha256": "58d71cb3d540386c95897ab0e56094a081e411436c1abbb867d24ce06b621a98"
+    },
+    {
+      "path": "data/gml/Latnet.gml",
+      "bytes": 23874,
+      "sha256": "a5c5ef801057c90565a6e569b2cca7d35a5727619a8430a529539384b7049a94"
+    },
+    {
+      "path": "data/gml/Layer42.gml",
+      "bytes": 1754,
+      "sha256": "15910fd83bc0c79b53bdace6772c33b65f039558ca20f4d3856d4ff3ae08ea2d"
+    },
+    {
+      "path": "data/gml/Litnet.gml",
+      "bytes": 12062,
+      "sha256": "cb4426e2010bf0f9795795e7b1a638b67be3da202ab0bf60fee26b8fb99089c0"
+    },
+    {
+      "path": "data/gml/Marnet.gml",
+      "bytes": 7148,
+      "sha256": "e680a5a36ae59b7b29361040589102f01c6a91ea25b9828416d748b217d6859a"
+    },
+    {
+      "path": "data/gml/Marwan.gml",
+      "bytes": 3869,
+      "sha256": "e20d70bcac39e72b23d8fbc7dfd40d26f5cc76172d4bea990e36b7652f0f4ad2"
+    },
+    {
+      "path": "data/gml/Missouri.gml",
+      "bytes": 17162,
+      "sha256": "48d5aecbbed341fac2585d664b6e480162c5cbdaf85aaf1ab4611538d45b81e6"
+    },
+    {
+      "path": "data/gml/Mren.gml",
+      "bytes": 1678,
+      "sha256": "bb852355c62a58f2036a142a614b5ce55487a222a7c29c1bd180061bcd09104e"
+    },
+    {
+      "path": "data/gml/Myren.gml",
+      "bytes": 10268,
+      "sha256": "7c0727327e452577a9544b35626aae04b0e95ea19ed22b425481b20e9f5ff7e9"
+    },
+    {
+      "path": "data/gml/Napnet.gml",
+      "bytes": 1824,
+      "sha256": "7038f6f4501a9ce362f5b327e8e24912387047408db93aa2d91468400eb75284"
+    },
+    {
+      "path": "data/gml/Navigata.gml",
+      "bytes": 3129,
+      "sha256": "3ef2eaa53b0351c905182c4dafb86f243c832057063ba29e1ceca16c4d9f287e"
+    },
+    {
+      "path": "data/gml/Netrail.gml",
+      "bytes": 2724,
+      "sha256": "32771c545066d6893a0a156cb5b17e33df4b4db6ba8049d6125e901e73d5e640"
+    },
+    {
+      "path": "data/gml/NetworkUsa.gml",
+      "bytes": 7332,
+      "sha256": "230e76f6eb10676a88c13c45d903e043b52da3bfc82ea8cf0dbff9d0daaeba68"
+    },
+    {
+      "path": "data/gml/Nextgen.gml",
+      "bytes": 3716,
+      "sha256": "31d13125abe9ceec7aa1efac45adfa4246836369ec78dda70250fd8dbebf865d"
+    },
+    {
+      "path": "data/gml/Niif.gml",
+      "bytes": 10532,
+      "sha256": "05e660fdbfa4d4d83c31d1e6b5c9f4f2fa6fe088ad09d31bb83937db9bc78425"
+    },
+    {
+      "path": "data/gml/Noel.gml",
+      "bytes": 4460,
+      "sha256": "5e917850c07cdf6674af67f3b4b67cf52a6e6e9a10e0f7c5c952bbdb8ab0ffbd"
+    },
+    {
+      "path": "data/gml/Nordu.gml",
+      "bytes": 4180,
+      "sha256": "2315587ca09ed3953aab83291c7f0228f3ea1010004ac5f6d879d9bab42ad7ae"
+    },
+    {
+      "path": "data/gml/Nordu1989.gml",
+      "bytes": 2246,
+      "sha256": "2e3987cf7d3ca958a4edcd822404b69c1c7c56dd40dd219ab632052ba2223c7b"
+    },
+    {
+      "path": "data/gml/Nordu1997.gml",
+      "bytes": 3141,
+      "sha256": "b354aa4a5d267f82a5e2a5ba793a6952c4674990965a240a0a3d227fbb4bf646"
+    },
+    {
+      "path": "data/gml/Nordu2005.gml",
+      "bytes": 3049,
+      "sha256": "69cb7755ee8c15103dcda65991cd0e8d46110cbd64380b1bd6e842aed4ea15d9"
+    },
+    {
+      "path": "data/gml/Nordu2010.gml",
+      "bytes": 3361,
+      "sha256": "9a484b11ba02b212a6ca79ef86cb626a7aa9c820e03a4cb2d336b5d6c649baf2"
+    },
+    {
+      "path": "data/gml/Nsfcnet.gml",
+      "bytes": 2206,
+      "sha256": "e7a72d2028b3d60a1ea37cad0820df78fe4107527388925267c359f66fb99a86"
+    },
+    {
+      "path": "data/gml/Nsfnet.gml",
+      "bytes": 3354,
+      "sha256": "5225c15c88540caa1c0d6a897231b0e7dc7ec44601549b47d1f542c4526fd8b7"
+    },
+    {
+      "path": "data/gml/Ntelos.gml",
+      "bytes": 16649,
+      "sha256": "2df43f978d908f6b60c7dc3d0a1a25551aa98d4bcf2c89b7e317fec886bc6686"
+    },
+    {
+      "path": "data/gml/Ntt.gml",
+      "bytes": 22697,
+      "sha256": "311c538976df612d2c7d7d5ebaa1ef6ff67002af5be40936edaba3a9e8cf632c"
+    },
+    {
+      "path": "data/gml/Opteglobe.gml",
+      "bytes": 12906,
+      "sha256": "ef2087670cc5b7240b634f9f7627a06a9778f855d185184e5e1378eb04e7730c"
+    },
+    {
+      "path": "data/gml/Oteglobe.gml",
+      "bytes": 18586,
+      "sha256": "26bafca1974390cae208e07b7dd80ffbd07752df11cee9ef19726e9e8428ce83"
+    },
+    {
+      "path": "data/gml/Oxford.gml",
+      "bytes": 6351,
+      "sha256": "21c5593b4b1ba489cad9cbfa588013f26eb0b05201b384ca784f6dd55880af11"
+    },
+    {
+      "path": "data/gml/Pacificwave.gml",
+      "bytes": 6424,
+      "sha256": "164edfb96fdb8f04855a2e8c90b565cd141564fc1662a9439e85515745d7ae76"
+    },
+    {
+      "path": "data/gml/Packetexchange.gml",
+      "bytes": 4774,
+      "sha256": "e9a13beb56371f32acbad94cbe1070dea737572f0899c21cc5bb5764972d3b36"
+    },
+    {
+      "path": "data/gml/Padi.gml",
+      "bytes": 2603,
+      "sha256": "e484ea12b385a884e4d4e2092cae4250f8888958fa627dd9e731357ac133328b"
+    },
+    {
+      "path": "data/gml/Palmetto.gml",
+      "bytes": 10350,
+      "sha256": "c7e493181606105bafe79683db4a676c9f9de706ec9ac22b43557ef0dfd9887f"
+    },
+    {
+      "path": "data/gml/Peer1.gml",
+      "bytes": 3723,
+      "sha256": "2fdfb7cc4554792eb1d044bbaf5870d45ea7ed397d1fad3f077b8e35531b2f82"
+    },
+    {
+      "path": "data/gml/Pern.gml",
+      "bytes": 22324,
+      "sha256": "ce14ad7d23cdbea2fc5976258fedd3ea18871388252507fcfa10cb22d589c567"
+    },
+    {
+      "path": "data/gml/PionierL1.gml",
+      "bytes": 6347,
+      "sha256": "428dd9967317792ec969c57d4261aca523e4aa553350f9c66203d7fe3723aa45"
+    },
+    {
+      "path": "data/gml/PionierL3.gml",
+      "bytes": 8680,
+      "sha256": "d6163f1b6466f8a56cea60641088101720acc5b799317743a0cadce01a9c0ede"
+    },
+    {
+      "path": "data/gml/Psinet.gml",
+      "bytes": 6643,
+      "sha256": "529826627578d7591594c2d95fc2bed0222503eca47f363fc19d9db83b0ae0cd"
+    },
+    {
+      "path": "data/gml/Psnc.gml",
+      "bytes": 5688,
+      "sha256": "5ebf899c11fdd28ca5f5fb08c31c3cd7fc97997b99de7dd6575981817ea99d96"
+    },
+    {
+      "path": "data/gml/Quest.gml",
+      "bytes": 5104,
+      "sha256": "92082a3a2c3a91724370c175bfd55667f800b4221b61b4c075cbb40ebedb4873"
+    },
+    {
+      "path": "data/gml/RedBestel.gml",
+      "bytes": 17137,
+      "sha256": "e6daf249f47b22005f3762b6f884008c7d2b548c56ac6f2d434699335c93ca80"
+    },
+    {
+      "path": "data/gml/Rediris.gml",
+      "bytes": 7449,
+      "sha256": "23dcf79c3f4796a7e91857b9217f0e1895754a8a037a9d5cf83271e9285adbc5"
+    },
+    {
+      "path": "data/gml/Renam.gml",
+      "bytes": 1621,
+      "sha256": "056533eaf5ca4b3316ce8378637b30333acf348799aaff10a36f9b1f6e665578"
+    },
+    {
+      "path": "data/gml/Renater1999.gml",
+      "bytes": 7609,
+      "sha256": "4d0711ddad52b50eca29b6c3155189d786d73ae2092e97baff8de6d475deca93"
+    },
+    {
+      "path": "data/gml/Renater2001.gml",
+      "bytes": 7923,
+      "sha256": "b304118c2710237e6bcfd67fa12cdbeb3cf939f9931a4555cf14e1e81f1b3b8f"
+    },
+    {
+      "path": "data/gml/Renater2004.gml",
+      "bytes": 9817,
+      "sha256": "3ef6ada30c3b6132a38dbf9e2c4968311089d92605773a35b38ea3026fbe748c"
+    },
+    {
+      "path": "data/gml/Renater2006.gml",
+      "bytes": 10672,
+      "sha256": "f56fa7c6e2414a9d5e08c83f3936bfb396b2c8d8e28825fe0162824dd8f15262"
+    },
+    {
+      "path": "data/gml/Renater2008.gml",
+      "bytes": 9904,
+      "sha256": "e60604a9800785f2210c974de881c0a3ba1d2bc143369f55f1bcf4f850e8df0f"
+    },
+    {
+      "path": "data/gml/Renater2010.gml",
+      "bytes": 14321,
+      "sha256": "1ec4877be2559050ee05a7a696490e0904af5778847493a42a7c0726359f7897"
+    },
+    {
+      "path": "data/gml/Restena.gml",
+      "bytes": 5755,
+      "sha256": "24c85c90350359fd78c3c0c80dbc9e7b633f5f6bb4b218be2b46fe66299719e5"
+    },
+    {
+      "path": "data/gml/Reuna.gml",
+      "bytes": 8743,
+      "sha256": "ce71da2c42dc67bac7d9e8b5aef895f2a5ea629f68780764ebf6e7d5a9cb6cb1"
+    },
+    {
+      "path": "data/gml/Rhnet.gml",
+      "bytes": 3417,
+      "sha256": "8af0a9d9864243435822fda8a22d387756beb976fce7e65ff230fb19b7fa478f"
+    },
+    {
+      "path": "data/gml/Rnp.gml",
+      "bytes": 8892,
+      "sha256": "efe85ea216c9f96ffd9614810c1ab276df3e726d5309f4cd895db862fd492543"
+    },
+    {
+      "path": "data/gml/Roedunet.gml",
+      "bytes": 9804,
+      "sha256": "e82b6bda2e7da8401c163a5d6cacac8477ba568071cc305d2444fa52e106eee0"
+    },
+    {
+      "path": "data/gml/RoedunetFibre.gml",
+      "bytes": 9865,
+      "sha256": "74a216c2b90c1bf47d2e11ed7bee4125de8d591b4b6bd470318b9618beef94b0"
+    },
+    {
+      "path": "data/gml/Sago.gml",
+      "bytes": 3703,
+      "sha256": "a12cc009c3ed8d2bdb4630f9630b05fc606d19a50fc8ac917a943eea64706150"
+    },
+    {
+      "path": "data/gml/Sanet.gml",
+      "bytes": 12043,
+      "sha256": "947022b1b51ff162a4c2937ebe0bf5c3caee1077172b6a6f02f1ab711c5adf33"
+    },
+    {
+      "path": "data/gml/Sanren.gml",
+      "bytes": 1914,
+      "sha256": "70434a73c59cce0a6050a0113c0538856300fa329d1d57ce874b664c55e01155"
+    },
+    {
+      "path": "data/gml/Savvis.gml",
+      "bytes": 6711,
+      "sha256": "3e4fcd9ad05386d96eff57cf52c3af89e6daa82bf50c02272673dd5809ada665"
+    },
+    {
+      "path": "data/gml/Shentel.gml",
+      "bytes": 5921,
+      "sha256": "2a7efc36be750b1cc9f690979aedfd4c39564abc32075e9fb37f29f54e3fd6cb"
+    },
+    {
+      "path": "data/gml/Sinet.gml",
+      "bytes": 14781,
+      "sha256": "4c903c32e8de2f574df2fccdba4ad658f9d6796a1fd501e6bbae5ca059dd2e34"
+    },
+    {
+      "path": "data/gml/Singaren.gml",
+      "bytes": 2066,
+      "sha256": "639647a54681bd8e2245845816a5727d19036e0f080e04834387c41754c19234"
+    },
+    {
+      "path": "data/gml/Spiralight.gml",
+      "bytes": 3426,
+      "sha256": "3f9600814da45acf073863c7ecf0dc268ac0c9c56e45cd2b72ff3e45fe02f905"
+    },
+    {
+      "path": "data/gml/Sprint.gml",
+      "bytes": 4075,
+      "sha256": "0c8d8f439fa6472da01069954b48af3b26182558885a85d020b5bdebcbba2904"
+    },
+    {
+      "path": "data/gml/Sunet.gml",
+      "bytes": 6754,
+      "sha256": "c930a05904d1af7102303146573b139f9fada49fe92a443b9af4353458753f8b"
+    },
+    {
+      "path": "data/gml/Surfnet.gml",
+      "bytes": 11845,
+      "sha256": "55137904cd86cd87d187a1efc41cfadb807b0658e7a8949e9221d1ec5d6e3076"
+    },
+    {
+      "path": "data/gml/Switch.gml",
+      "bytes": 17984,
+      "sha256": "08ec75823b32ca5c97721901ee1974bd1932a8efdbe69f531f83a55adc828473"
+    },
+    {
+      "path": "data/gml/SwitchL3.gml",
+      "bytes": 13709,
+      "sha256": "1a341897320dd08ebffaee03b42f8addf0606b22614ebffd9152b42d2cbd1007"
+    },
+    {
+      "path": "data/gml/Syringa.gml",
+      "bytes": 15362,
+      "sha256": "0aefd667c121ff1be8ac550673ef99ceda0a2edf15044feba1621e5786ce730b"
+    },
+    {
+      "path": "data/gml/TLex.gml",
+      "bytes": 2560,
+      "sha256": "b011313ac92c9c27424d1526b56e8c21dfb5666f7b5e81c6c1974e4c3042ac8b"
+    },
+    {
+      "path": "data/gml/TataNld.gml",
+      "bytes": 28811,
+      "sha256": "340fc1794730bbc817692cf24b6244461538b5d5920a62679ef4890cb1552709"
+    },
+    {
+      "path": "data/gml/Telcove.gml",
+      "bytes": 18401,
+      "sha256": "8fddd73636ec065973b50378b096d6e7bdd9703be6b298fa34c1eb6296e00f96"
+    },
+    {
+      "path": "data/gml/Telecomserbia.gml",
+      "bytes": 1964,
+      "sha256": "fda9e9b6745b6ec8381a7a7581d74878e6d16afb98a69db64ebec75344d61f05"
+    },
+    {
+      "path": "data/gml/Tinet.gml",
+      "bytes": 11740,
+      "sha256": "a966e39e0d51335c2bfe2194e6aae9ceba51ed0e976954bd6c6edc980b765dca"
+    },
+    {
+      "path": "data/gml/Tw.gml",
+      "bytes": 17171,
+      "sha256": "8256cafad17beddb364e52d082cdaf591ee16d2aa04f06d9c4a10b8737f7b0b3"
+    },
+    {
+      "path": "data/gml/Twaren.gml",
+      "bytes": 2729,
+      "sha256": "60c528657608b2e1416467b0c841e4781722360222ab26e878c9ba128d7b2355"
+    },
+    {
+      "path": "data/gml/Ulaknet.gml",
+      "bytes": 18021,
+      "sha256": "7fe6ea1597b4537475034681cce0a658916e2027ab9610677fe869a45b3eb76f"
+    },
+    {
+      "path": "data/gml/UniC.gml",
+      "bytes": 5474,
+      "sha256": "4f8b0d6d493479ebd3d5afffa4d20ee5473e2856c3b6fd1c5418bcaf9ef37185"
+    },
+    {
+      "path": "data/gml/Uninet.gml",
+      "bytes": 2608,
+      "sha256": "32a4e18ef482b956bbf3da5a921261925c09fd624bcae2b066bc5826fac7d30e"
+    },
+    {
+      "path": "data/gml/Uninett.gml",
+      "bytes": 26915,
+      "sha256": "bf38fa6fd9f3c991a2bdc4051c7b7bee39e294b174e845164640d2ffc94f2d76"
+    },
+    {
+      "path": "data/gml/Uninett2010.gml",
+      "bytes": 27652,
+      "sha256": "a68400075d0ab9231cbe2670227e303770f5022de04aa607a1c09df81770eadc"
+    },
+    {
+      "path": "data/gml/Uninett2011.gml",
+      "bytes": 26180,
+      "sha256": "c81e5bc48ee32f770ea9e607abc24805525cb13d8fab2dda5fa0d38c12da5f8f"
+    },
+    {
+      "path": "data/gml/Uran.gml",
+      "bytes": 6500,
+      "sha256": "8b72b664e164a0cea3331bf5fde0588b73ec1d5a4942b91da869b715f26e3de1"
+    },
+    {
+      "path": "data/gml/UsCarrier.gml",
+      "bytes": 31816,
+      "sha256": "1f517790ef5b8badc84fd6cc69d8ff89a20e486593585002975aaadf384893a7"
+    },
+    {
+      "path": "data/gml/UsSignal.gml",
+      "bytes": 13141,
+      "sha256": "599c5aefb241533a11abcbad6046bee30a748b9501097a07bcca0ea3db68816f"
+    },
+    {
+      "path": "data/gml/Uunet.gml",
+      "bytes": 15636,
+      "sha256": "3fc948b74d4e57ed964d03bd66299719569b7836f28f452dfc968a8622f1a64d"
+    },
+    {
+      "path": "data/gml/Vinaren.gml",
+      "bytes": 7230,
+      "sha256": "d02882203fd9cb4fadc99c653fcd1b38908d3397fbfcefa2b0521f90d6095c39"
+    },
+    {
+      "path": "data/gml/VisionNet.gml",
+      "bytes": 4929,
+      "sha256": "f670d6f502640326191d47874319ec7bea2384bd0f58e9436900bf95c5218e4b"
+    },
+    {
+      "path": "data/gml/VtlWavenet2008.gml",
+      "bytes": 19423,
+      "sha256": "785687aa8ae244d61a2b7a661f9edaa03cda11755e6ac31d22e831a87520a54f"
+    },
+    {
+      "path": "data/gml/VtlWavenet2011.gml",
+      "bytes": 20291,
+      "sha256": "56c88fa6cb6aa0563f51ec6f3494f0235506e4e38ce20ca1a5fac020e296e2fb"
+    },
+    {
+      "path": "data/gml/WideJpn.gml",
+      "bytes": 7761,
+      "sha256": "81a34b2bfce5f7dd066f83d95c827f60f06fe538dce4ab17fab2b0cb0c16bf70"
+    },
+    {
+      "path": "data/gml/Xeex.gml",
+      "bytes": 5964,
+      "sha256": "47211ab3b4a8c65319ce5b500a5cf07a79bb022edb5b5a03e3b2a60bc5d1874a"
+    },
+    {
+      "path": "data/gml/Xspedius.gml",
+      "bytes": 8520,
+      "sha256": "8987a317b232a4702effb2f5be3a4a4b456e4d615dc31346eb7046ec0a677ab5"
+    },
+    {
+      "path": "data/gml/York.gml",
+      "bytes": 4924,
+      "sha256": "f25003fd4fbc504b3fff87fce98babd9f28d3a03d539f1f3523824ec054f0920"
+    },
+    {
+      "path": "data/gml/Zamren.gml",
+      "bytes": 8554,
+      "sha256": "c5e37952ab54b0c856fbf2b84e8969de84fe06c72d718af3819ee81090539be1"
+    },
+    {
+      "path": "data/gml/synthetic_1000.gml",
+      "bytes": 124021,
+      "sha256": "947159b37f27f2ad97f4276edb0a0b825e8809014babfd8b84d939f5ce5a85c4"
+    },
+    {
+      "path": "data/gml/synthetic_500.gml",
+      "bytes": 61456,
+      "sha256": "72ad21ff3096e7e9bd1c3504466334dd1bc9e4d82cf07d98daf3164cb6a6f62d"
+    },
+    {
+      "path": "data/rocketfuel/.gitkeep",
+      "bytes": 64,
+      "sha256": "82c86f10ec59016c306664359b94abd59a40d6fe7f6a313fdc706af1770a764d"
+    },
+    {
+      "path": "data/sndlib/abilene.gml",
+      "bytes": 2142,
+      "sha256": "89d3559ea3fe7baff1b94e2d4f52ea52a3a050a3e8b71df43619377315d734cc"
+    },
+    {
+      "path": "data/sndlib/abilene.json",
+      "bytes": 5701,
+      "sha256": "c2e6648bbaf72545bd7e3ec3eefaccdc177e76c0a9d6f8487691f57bdd306bf1"
+    },
+    {
+      "path": "data/sndlib/geant.gml",
+      "bytes": 4015,
+      "sha256": "c82371fa1ff1e96c5f0b172d4d6d0ad15fb4c3a4376f9d3034d97d5a1622d2e4"
+    },
+    {
+      "path": "data/sndlib/geant.json",
+      "bytes": 14281,
+      "sha256": "77b7f2539d1db95f0272df32d4af6fbff1c8bb7642eaecf8b19298f7ecad4b4e"
+    },
+    {
+      "path": "data/sndlib/germany50.gml",
+      "bytes": 8931,
+      "sha256": "e3c6132fbcd41bd7451e8ad4b0830a72ffb767813e78a09c21b627ac4f6049e2"
+    },
+    {
+      "path": "data/sndlib/germany50.json",
+      "bytes": 26027,
+      "sha256": "922ac2632777d67ffcff6c3537edfa45ed3b428474b90b43bbc276ec0358a63a"
+    },
+    {
+      "path": "data/sndlib/nobel-eu.gml",
+      "bytes": 4732,
+      "sha256": "57be92203e9e36b5012609f82cd9a41db24d2d2018fe16a965da4670bdceab53"
+    },
+    {
+      "path": "data/sndlib/nobel-eu.json",
+      "bytes": 13630,
+      "sha256": "3bccbb606071df17125ee197b661301b22b04d5a6b0f213185c21287245af8e3"
+    }
+  ]
+}

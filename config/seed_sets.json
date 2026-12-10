@@ -1,0 +1,11 @@
+{
+  "format_version": 1,
+  "exploratory": {
+    "id": "exploratory-v1",
+    "seeds": [42, 43, 44, 45, 46]
+  },
+  "confirmatory": {
+    "id": null,
+    "seeds": []
+  }
+}

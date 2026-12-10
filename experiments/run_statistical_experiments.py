@@ -37,6 +37,7 @@ from src.topology import NetworkTopology
 from src.protection import compute_lfc_scheme, compute_hlp, compute_ta_hlp
 from src.simulator import simulate_failures
 from src.utils import ensure_dir, get_logger
+from experiments.cli_support import add_execution_arguments, select_topologies
 
 log = get_logger("stat_exp")
 
@@ -761,7 +762,16 @@ def cli() -> None:
                     help="Absolute non-inferiority margin for the TA-HLP vs HLP test.")
     ap.add_argument("--run-ablation", action="store_true",
                     help="Run ablation with all traffic matrix variants")
+    add_execution_arguments(ap)
     args = ap.parse_args()
+    if args.mode == "smoke":
+        args.topo_type = "sndlib"
+        args.topologies = ["abilene"]
+        args.budgets = [2]
+        args.trials = 2
+        args.replicates = 2
+        args.run_ablation = False
+        args.headroom_factor = 1.5
 
     if args.out is None:
         if args.topo_type == "sndlib":
@@ -788,6 +798,10 @@ def cli() -> None:
     else:
         selected = args.topologies or ["Abilene", "Geant2012"]
         topo_dict = {t: (30, 45) for t in selected}
+    selected = select_topologies(
+        selected, selector=args.cell_selector, shard=args.shard
+    )
+    topo_dict = {name: topo_dict[name] for name in selected}
     
     env_meta = capture_environment_metadata()
     all_results = []

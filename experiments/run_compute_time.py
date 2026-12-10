@@ -24,6 +24,7 @@ from src.lfc import compute_lfc
 from src.mnp_e import compute_mnp_e_reference
 from src.bpp import bpp
 from src.utils import ensure_dir, get_logger
+from experiments.cli_support import add_execution_arguments, select_topologies
 
 log = get_logger("ctime")
 
@@ -104,7 +105,17 @@ def cli() -> None:
                     default=[0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.0])
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", type=str, default=os.path.join(ROOT, "results"))
+    add_execution_arguments(ap)
     args = ap.parse_args()
+    if args.mode == "smoke":
+        args.sizes = [8]
+        args.degrees = [3]
+        if args.cell_selector is None and args.shard is None:
+            args.topologies = ["Abilene.gml"]
+        args.R_values = [0.94]
+    args.topologies = select_topologies(
+        args.topologies, selector=args.cell_selector, shard=args.shard
+    )
     run_compute_time(args.sizes, args.degrees, args.seed, args.out)
     run_bpp_vs_availability(args.topologies, args.R_values, args.seed, args.out)
 

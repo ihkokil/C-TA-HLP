@@ -22,7 +22,7 @@ import pandas as pd
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
-CLAIMS_PATH = os.path.join(ROOT, "submission", "C_TA_HLP_Manuscript", "claims.json")
+CLAIMS_PATH = os.path.join(ROOT, "archive", "v0_submission", "claims.json")
 MARKER_TEMPLATE = "%%%%CLAIM:%s%%%%"
 
 

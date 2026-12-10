@@ -1,0 +1,31 @@
+\begin{table*}[t]
+\centering
+\caption{Canonical comparison between HLP (2020) and C-TA-HLP under the SRLG failure model. The evaluation is exact and deterministic given a demand matrix, so each row reports the mean and the minimum over the canonical base seeds (the seed fixes the per-link failure-probability draw). The corresponding $p$-values are not computed here: a paired test over a handful of deterministic seeds would measure the spread of the probability draw rather than the sampling error of a method. Statistical significance is reported in Table~\ref{tab:traffic_uncertainty}, where the replicates are independent demand matrices.}
+\label{tab:statistical_results}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}llrrrrrrrr@{}}
+\toprule
+\textbf{Topology} & \textbf{B} & \textbf{HLP $T_A$} & \textbf{C-TA-HLP $T_A$} & \textbf{$\Delta T_A$ (pp)} & \textbf{$\Delta T_A$ min} & \textbf{HLP MLU} & \textbf{Ours MLU} & \textbf{Opt. Ratio} & \textbf{\# protected} \\
+\midrule
+Abilene & 2 & 94.44\% & 94.40\% & -0.0378 & -0.1889 & 0.777 & 0.678 & 100.00\% & 2/2 \\
+Abilene & 4 & 94.61\% & 94.40\% & -0.2039 & -0.2846 & 1.003 & 0.678 & 100.00\% & 2/3 \\
+Abilene & 6 & 94.61\% & 94.40\% & -0.2039 & -0.2846 & 1.003 & 0.678 & 100.00\% & 2/3 \\
+Abilene & 8 & 94.61\% & 94.40\% & -0.2039 & -0.2846 & 1.003 & 0.678 & 100.00\% & 2/3 \\
+G{\'E}ANT & 2 & 99.05\% & 99.05\% & -0.0047 & -0.0215 & 1.747 & 1.688 & 100.00\% & 2/2 \\
+G{\'E}ANT & 4 & 99.09\% & 99.07\% & -0.0210 & -0.0455 & 1.747 & 1.688 & 100.00\% & 4/4 \\
+G{\'E}ANT & 6 & 99.10\% & 99.08\% & -0.0272 & -0.0557 & 1.747 & 1.688 & 100.00\% & 6/6 \\
+G{\'E}ANT & 8 & 99.12\% & 99.08\% & -0.0375 & -0.0719 & 1.769 & 1.688 & 100.00\% & 7/8 \\
+Germany50 & 2 & 99.50\% & 99.49\% & -0.0034 & -0.0144 & 1.959 & 1.156 & 100.00\% & 2/2 \\
+Germany50 & 4 & 99.52\% & 99.51\% & -0.0147 & -0.0250 & 1.959 & 1.156 & 100.00\% & 4/4 \\
+Germany50 & 6 & 99.54\% & 99.51\% & -0.0243 & -0.0401 & 1.959 & 1.156 & 100.00\% & 6/6 \\
+Germany50 & 8 & 99.55\% & 99.52\% & -0.0310 & -0.0529 & 1.982 & 1.156 & 100.00\% & 8/8 \\
+Nobel-EU & 2 & 98.87\% & 98.89\% & +0.0123 & -0.0415 & 1.770 & 1.003 & 100.00\% & 2/2 \\
+Nobel-EU & 4 & 98.91\% & 98.93\% & +0.0166 & -0.0407 & 1.917 & 1.003 & 100.00\% & 4/4 \\
+Nobel-EU & 6 & 98.94\% & 98.95\% & +0.0094 & -0.0497 & 1.917 & 1.003 & 100.00\% & 6/6 \\
+Nobel-EU & 8 & 98.98\% & 98.97\% & -0.0104 & -0.0953 & 1.918 & 1.004 & 100.00\% & 8/8 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}
