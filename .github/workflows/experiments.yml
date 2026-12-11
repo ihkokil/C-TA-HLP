@@ -130,3 +130,277 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/publish_ci_status.py end
+
+  # Heavy tier jobs (only run on run/** and release/** tags)
+  canonical-campaign:
+    name: Canonical Campaign (Heavy)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    needs: [fast-tier]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up pinned Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install locked dependencies
+        run: |
+          python -m pip install pip==26.3
+          python -m pip install --requirement requirements.lock
+      - name: Run canonical campaign
+        run: |
+          python -m experiments.run_canonical_campaign \
+            --mode exploratory \
+            --out-dir results/canonical
+      - name: Upload canonical results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: canonical-results-${{ github.run_id }}
+          path: |
+            results/canonical/*.csv
+            results/canonical/*.json
+          retention-days: 30
+
+  statistical-campaign:
+    name: Statistical Campaign (Heavy)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    needs: [fast-tier]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up pinned Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install locked dependencies
+        run: |
+          python -m pip install pip==26.3
+          python -m pip install --requirement requirements.lock
+      - name: Run statistical campaign
+        run: |
+          python -m experiments.run_statistical_experiments \
+            --topo-type sndlib \
+            --replicates 20 \
+            --trials 300 \
+            --seed 42 \
+            --out results/statistical
+      - name: Upload statistical results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: statistical-results-${{ github.run_id }}
+          path: |
+            results/statistical/*.csv
+            results/statistical/*.json
+          retention-days: 30
+
+  headroom-sweep:
+    name: Headroom Sweep (Heavy)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    needs: [fast-tier]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up pinned Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install locked dependencies
+        run: |
+          python -m pip install pip==26.3
+          python -m pip install --requirement requirements.lock
+      - name: Run headroom sweep
+        run: |
+          python -m experiments.run_canonical_campaign \
+            --mode exploratory \
+            --out-dir results/headroom \
+            --headroom-factors 1.1 1.25 1.5 2.0 \
+            --skip-stress
+      - name: Upload headroom results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: headroom-results-${{ github.run_id }}
+          path: |
+            results/headroom/*.csv
+            results/headroom/*.json
+          retention-days: 30
+
+  stress-test:
+    name: Stress Test (Heavy)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    needs: [fast-tier]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up pinned Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install locked dependencies
+        run: |
+          python -m pip install pip==26.3
+          python -m pip install --requirement requirements.lock
+      - name: Run stress test
+        run: |
+          python -m experiments.run_mechanism_diagnostics \
+            --out-dir results/stress
+      - name: Upload stress results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stress-results-${{ github.run_id }}
+          path: |
+            results/stress/*.csv
+            results/stress/*.json
+          retention-days: 30
+
+  mechanism-diagnostics:
+    name: Mechanism Diagnostics (Heavy)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    needs: [fast-tier]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up pinned Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install locked dependencies
+        run: |
+          python -m pip install pip==26.3
+          python -m pip install --requirement requirements.lock
+      - name: Run mechanism diagnostics
+        run: |
+          python -m experiments.run_mechanism_diagnostics \
+            --out-dir results/mechanism
+      - name: Upload mechanism results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mechanism-results-${{ github.run_id }}
+          path: |
+            results/mechanism/*.csv
+            results/mechanism/*.json
+          retention-days: 30
+
+  paper-gate:
+    name: Paper Gate Evaluation (Heavy)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    needs: [canonical-campaign, statistical-campaign, headroom-sweep, stress-test, mechanism-diagnostics]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up pinned Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install locked dependencies
+        run: |
+          python -m pip install pip==26.3
+          python -m pip install --requirement requirements.lock
+      - name: Evaluate paper gate
+        run: |
+          python -m scripts.evaluate_paper_gate \
+            --results-dir results/canonical \
+            --freeze docs/prereg_freeze.json \
+            --output paper_gate_evaluation.json
+      - name: Upload paper gate evaluation
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: paper-gate-${{ github.run_id }}
+          path: |
+            paper_gate_evaluation.json
+          retention-days: 30
+
+  manuscript-build:
+    name: Manuscript Build (Heavy)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    needs: [paper-gate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up pinned Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install locked dependencies
+        run: |
+          python -m pip install pip==26.3
+          python -m pip install --requirement requirements.lock
+      - name: Build manuscript
+        run: |
+          python -m scripts.build_canonical_tables \
+            --results-dir results/canonical \
+            --out-dir submission/C_TA_HLP_Manuscript/generated
+          python -m scripts.build_canonical_figures \
+            --results-dir results/canonical \
+            --out-dir submission/C_TA_HLP_Manuscript/figures
+          python -m scripts.resolve_claims \
+            --results-dir results/canonical \
+            --source archive/v0_submission/bare_jrnl.tex \
+            --claims archive/v0_submission/claims.json \
+            --output submission/C_TA_HLP_Manuscript/bare_jrnl_resolved.tex \
+            --values-out submission/C_TA_HLP_Manuscript/generated/claim_values.json
+      - name: Upload manuscript
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: manuscript-${{ github.run_id }}
+          path: |
+            submission/C_TA_HLP_Manuscript/
+          retention-days: 30
+
+  red-team-review:
+    name: Red Team Review (Heavy)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    needs: [manuscript-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up pinned Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12.16'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - name: Install locked dependencies
+        run: |
+          python -m pip install pip==26.3
+          python -m pip install --requirement requirements.lock
+      - name: Run red team review
+        run: |
+          python -m scripts.verify_canonical_artifacts \
+            --results-dir results/canonical
+      - name: Upload red team review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: red-team-${{ github.run_id }}
+          path: |
+            red_team_review.json
+          retention-days: 30
