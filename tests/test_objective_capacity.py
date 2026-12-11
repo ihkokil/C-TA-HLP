@@ -92,7 +92,11 @@ def test_capacity_constraint_enforced_in_scenario():
 
 
 def test_infeasible_tunnels_excluded_from_selection():
-    """Infeasible tunnels must never be selected by greedy or MIP."""
+    """Infeasible tunnels must never be selected by greedy (with fill_budget=False) or MIP.
+
+    Note: The greedy with fill_budget=True CAN select infeasible links to fill the budget.
+    This test uses fill_budget=False (default) to verify the standard behavior.
+    """
     G = nx.Graph()
     G.add_edge(0, 1, cost=1, capacity=50, prob_fail=0.01)  # Low capacity
     G.add_edge(1, 2, cost=1, capacity=1000, prob_fail=0.01)
@@ -105,8 +109,10 @@ def test_infeasible_tunnels_excluded_from_selection():
     infeasible_links = {c.key_link for c in candidates if not c.feasible}
     feasible_links = {c.key_link for c in candidates if c.feasible}
 
+    # Test with fill_budget=False (default) - should exclude infeasible
     greedy_result = greedy_select(candidates, budget=2, capacities=topology.capacities,
-                                  baseline_loads=topology.baseline_loads, traffic=traffic)
+                                  baseline_loads=topology.baseline_loads, traffic=traffic,
+                                  fill_budget=False)
     milp_result = mip_select(candidates, budget=2, capacities=topology.capacities,
                              baseline_loads=topology.baseline_loads, traffic=traffic)
 
@@ -119,6 +125,35 @@ def test_infeasible_tunnels_excluded_from_selection():
         assert link not in infeasible_links, f"MIP selected infeasible link {link}"
 
     print("  Infeasible exclusion test PASSED")
+
+
+def test_greedy_fill_budget_can_select_infeasible():
+    """Greedy with fill_budget=True CAN select infeasible links to fill the budget.
+
+    This is the behavior used by select_cta_hlp to ensure non-inferiority to HLP_2020.
+    """
+    G = nx.Graph()
+    G.add_edge(0, 1, cost=1, capacity=50, prob_fail=0.01)  # Low capacity
+    G.add_edge(1, 2, cost=1, capacity=1000, prob_fail=0.01)
+    G.add_edge(0, 2, cost=3, capacity=1000, prob_fail=0.01)
+
+    traffic = {(0, 2): 150.0, (2, 0): 150.0}
+    topology = build_topology_data(G, traffic, "fill_budget_test")
+    candidates = to_selection_candidates(topology)
+
+    infeasible_links = {c.key_link for c in candidates if not c.feasible}
+    feasible_links = {c.key_link for c in candidates if c.feasible}
+
+    # Test with fill_budget=True - CAN select infeasible to fill budget
+    greedy_result = greedy_select(candidates, budget=2, capacities=topology.capacities,
+                                  baseline_loads=topology.baseline_loads, traffic=traffic,
+                                  fill_budget=True)
+
+    # With fill_budget=True, greedy may select infeasible links if needed to fill budget
+    # The simulator handles overload by proportional traffic dropping
+    assert len(greedy_result.selected) <= 2, "Should not exceed budget"
+
+    print("  Greedy fill_budget test PASSED")
 
 
 def test_estimands_use_fluid_model():

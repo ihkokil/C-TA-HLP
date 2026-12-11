@@ -50,7 +50,11 @@ def test_mip_deterministic_same_inputs():
 
 
 def test_mip_objective_matches_greedy_for_slf():
-    """For SLF (modular objective), greedy must match MIP objective value."""
+    """For SLF (modular objective), greedy must match MIP objective value.
+
+    Note: This test uses fill_budget=False (default) to ensure greedy only
+    selects feasible candidates, matching the MIP's feasible set.
+    """
     G = nx.Graph()
     G.add_edge(0, 1, cost=1, capacity=1000, prob_fail=0.01)
     G.add_edge(1, 2, cost=1, capacity=1000, prob_fail=0.01)
@@ -67,8 +71,10 @@ def test_mip_objective_matches_greedy_for_slf():
     candidates = to_selection_candidates(topology)
 
     for budget in [1, 2, 3]:
+        # Use fill_budget=False (default) to match MIP's feasible-only selection
         greedy_result = greedy_select(candidates, budget, capacities=topology.capacities,
-                                      baseline_loads=topology.baseline_loads, traffic=traffic)
+                                      baseline_loads=topology.baseline_loads, traffic=traffic,
+                                      fill_budget=False)
         milp_result = mip_select(candidates, budget, capacities=topology.capacities,
                                  baseline_loads=topology.baseline_loads, traffic=traffic)
 
