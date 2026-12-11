@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - 'revision/**'
+    tags:
+      - 'run/**'
+      - 'release/**'
   pull_request:
     branches:
       - 'revision/**'
