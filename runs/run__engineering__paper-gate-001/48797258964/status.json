@@ -5,9 +5,25 @@
     "runner_image": "ubuntu24",
     "runner_image_version": "20261129.29.1"
   },
-  "failed_steps": [],
-  "finished_at": null,
-  "jobs": {},
+  "failed_steps": [
+    {
+      "conclusion": "failure",
+      "job": "Fast Tier Validation",
+      "step": "Verify tracked data manifest"
+    }
+  ],
+  "finished_at": "2026-12-11T13:58:21.299882+00:00",
+  "jobs": {
+    "Canonical Campaign (Heavy)": "skipped",
+    "Fast Tier Validation": "failure",
+    "Headroom Sweep (Heavy)": "skipped",
+    "Manuscript Build (Heavy)": "skipped",
+    "Mechanism Diagnostics (Heavy)": "skipped",
+    "Paper Gate Evaluation (Heavy)": "skipped",
+    "Red Team Review (Heavy)": "skipped",
+    "Statistical Campaign (Heavy)": "skipped",
+    "Stress Test (Heavy)": "skipped"
+  },
   "ref": "refs/tags/run/engineering/paper-gate-001",
   "reporting_code_files": [
     "archive/v0_submission/IEEEtran.cls",
@@ -120,6 +136,6 @@
   "run_url": "https://github.com/ihkokil/C-TA-HLP/actions/runs/48797258964",
   "sha": "3becc51096770425190f2d24b2436919bc684e3c",
   "started_at": "2026-12-11T13:57:56.572859+00:00",
-  "state": "running",
+  "state": "failure",
   "workflow": "C-TA-HLP Reproducibility"
 }
