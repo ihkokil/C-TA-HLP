@@ -1,0 +1,32 @@
+\begin{table*}[t]
+\centering
+\caption{Peak link utilisation (MLU) per method under the SRLG failure model, averaged over the canonical base seeds. A value above $1$ means that some link of some failure scenario carries more traffic than its provisioned capacity, so the simulator's fluid congestion model drops the excess. The capacity-constrained methods (C-TA-HLP, Optimal-ILP and Max-Traffic-Cap) may only install repairs that keep every scenario below capacity; the traffic-oblivious and capacity-blind methods may not. The LFC-Only row is the congestion that the network suffers with no repair tunnel at all, and is the reference for how much congestion the protection itself removes.}
+\label{tab:congestion_results}
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+\textbf{Topology} & \textbf{B} &
+\shortstack{\textbf{LFC Only}\\\textbf{MLU}} & \shortstack{\textbf{Random}\\\textbf{MLU}} & \shortstack{\textbf{HLP (2020)}\\\textbf{MLU}} & \shortstack{\textbf{Max-Traffic}\\\textbf{MLU}} & \shortstack{\textbf{Max-Traff. Cap}\\\textbf{MLU}} & \shortstack{\textbf{C-TA-HLP (Ours)}\\\textbf{MLU}} & \shortstack{\textbf{Optimal-ILP}\\\textbf{MLU}} \\
+\midrule
+Abilene & 2 & 0.667 & 0.777 & 0.777 & 1.003 & 0.678 & 0.678 & 0.678 \\
+Abilene & 4 & 0.667 & 1.003 & 1.003 & 1.003 & 0.678 & 0.678 & 0.678 \\
+Abilene & 6 & 0.667 & 1.003 & 1.003 & 1.003 & 0.678 & 0.678 & 0.678 \\
+Abilene & 8 & 0.667 & 1.003 & 1.003 & 1.003 & 0.678 & 0.678 & 0.678 \\
+G{\'E}ANT & 2 & 1.688 & 1.707 & 1.747 & 1.731 & 1.688 & 1.688 & 1.688 \\
+G{\'E}ANT & 4 & 1.688 & 1.723 & 1.747 & 1.767 & 1.688 & 1.688 & 1.688 \\
+G{\'E}ANT & 6 & 1.688 & 1.749 & 1.747 & 1.769 & 1.688 & 1.688 & 1.688 \\
+G{\'E}ANT & 8 & 1.688 & 1.731 & 1.769 & 1.769 & 1.688 & 1.688 & 1.688 \\
+Germany50 & 2 & 1.149 & 1.149 & 1.959 & 1.942 & 1.156 & 1.156 & 1.156 \\
+Germany50 & 4 & 1.149 & 1.354 & 1.959 & 1.982 & 1.156 & 1.156 & 1.156 \\
+Germany50 & 6 & 1.149 & 1.342 & 1.959 & 1.982 & 1.156 & 1.156 & 1.156 \\
+Germany50 & 8 & 1.149 & 1.421 & 1.982 & 2.063 & 1.156 & 1.156 & 1.156 \\
+Nobel-EU & 2 & 0.986 & 1.214 & 1.770 & 1.895 & 1.003 & 1.003 & 1.003 \\
+Nobel-EU & 4 & 0.986 & 1.312 & 1.917 & 1.895 & 1.033 & 1.003 & 1.003 \\
+Nobel-EU & 6 & 0.986 & 1.390 & 1.917 & 1.895 & 1.046 & 1.003 & 1.003 \\
+Nobel-EU & 8 & 0.986 & 1.452 & 1.918 & 1.917 & 1.047 & 1.004 & 1.004 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}

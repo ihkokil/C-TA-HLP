@@ -9,11 +9,22 @@ Modules:
     traffic_matrix      -- Gravity-model traffic matrix
     availability        -- End-to-end and network availability metrics
     bpp                 -- Backup Path Protection (Algorithm 3 in paper)
-    ta_bpp              -- Traffic-Aware BPP  *** new contribution ***
-    protection          -- Compose HLP / C-TA-HLP
+    ta_bpp              -- Legacy standalone TA-BPP (see note below)
+    capacity            -- Shared link-capacity calibration model
+    selection           -- **Unified** key-link selection core (greedy + exact MIP)
+    evaluator           -- SLF evaluator (scenarios, estimands, baselines)
+    evaluator_srlg      -- SRLG / IBF evaluator
+    synthetic           -- Deterministic ring / grid topologies for stress tests
+    protection          -- Adapter that exposes the schemes of ``src.selection``
     simulator           -- Monte Carlo failure simulator
     metrics             -- Overhead, CPU time, path stretch
     utils               -- Logging, helpers
+
+Note on ``ta_bpp``: the module is retained because the unit tests exercise
+its marginal-gain semantics directly, but it is **not** the implementation
+of the paper's method any more.  The paper's method is the capacity-aware
+greedy of :mod:`src.selection`, which shares its objective and its
+per-scenario capacity constraints with the exact MIP.
 """
 
 __all__ = [
@@ -26,6 +37,11 @@ __all__ = [
     "availability",
     "bpp",
     "ta_bpp",
+    "capacity",
+    "selection",
+    "evaluator",
+    "evaluator_srlg",
+    "synthetic",
     "protection",
     "simulator",
     "metrics",

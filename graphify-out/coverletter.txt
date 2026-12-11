@@ -1,0 +1,27 @@
+
+Date: November 23, 2026
+To: Editor-in-Chief, IEEE Transactions on Network and Service Management (TNSM)
+Dear Editor-in-Chief,
+Please find enclosed our manuscript, “C-TA-HLP: Capacity-Constrained Traffic-Adaptive Hybrid Link Protection for Carrier-Grade IP Networks,” by Md. Iqbal Haider Khan and Md Latiful Khabir Khan Imran, submitted as a Regular Paper for consideration in IEEE TNSM.
+Carrier-grade IP backbones need sub-50 ms fast reroute while keeping forwarding-table state and TCAM consumption bounded. Hybrid Link Protection (HLP) combines local Loop-Free Alternates (LFA) with selective multi-hop backup tunnels, but it is traffic-oblivious and ignores post-failure link capacity. We propose C-TA-HLP, a capacity-constrained, traffic-adaptive extension. Our main contributions are:
+Theory. Unconstrained traffic protection under independent single-link failures is a modular set function, so greedy ranking is globally optimal. Under correlated Shared Risk Link Groups (SRLGs) it is monotone submodular, which gives a (1 − 1/e) ≈ 63.2% approximation guarantee.
+Capacity-aware optimization. We formulate an exact 0-1 Mixed-Integer Linear Program and a congestion-regularized greedy heuristic. In our experiments the heuristic matched the MIP optimum while lowering post-failure maximum link utilization (MLU) and buffer drops.
+Evaluation. Experiments on SNDlib backbones (Abilene, GÉANT, Germany50, Nobel-EU) and synthetic ISP topologies of up to 1,000 nodes, over n = 19 perturbed traffic matrices, show statistically significant availability gains (p &lt; 0.001) and substantially fewer capacity-related drops.
+We believe the paper fits the scope of TNSM because it addresses a practical network-management problem: planning fast-reroute protection under realistic traffic and capacity limits.
+Declarations. This manuscript is original, is not under consideration elsewhere, and has been approved by all authors. The authors declare no competing financial or personal interests. The reference Python implementation, test suite, and experiment scripts are publicly available at:https://github.com/ihkokil/C-TA-HLP.
+Thank you for your time and for considering our work for publication in IEEE TNSM.
+Sincerely,
+Md. Iqbal Haider Khan (Corresponding Author)
+Dept. of Computer Science and Engineering
+Rajshahi University of Engineering and Technology (RUET)
+Rajshahi 6204, Bangladesh
+Email: ihkokil@gmail.com
+ORCID: 0009-0002-5611-3509
+GitHub: @ihkokil
+Md Latiful Khabir Khan Imran
+Department of Computer Science
+University of the People
+Pasadena, CA 91101, USA
+Email: lkimran09@gmail.com
+ORCID: 0009-0008-4154-1985
+GitHub: @LKimran

@@ -22,6 +22,7 @@ from src.topology import NetworkTopology
 from src.traffic_matrix import gravity_traffic_matrix
 from src.protection import compute_lfc_scheme, compute_hlp, compute_ta_hlp
 from src.simulator import simulate_failures
+from experiments.cli_support import add_execution_arguments, select_topologies
 from src.metrics import backup_overhead_ratio
 
 
@@ -102,7 +103,21 @@ def cli() -> None:
                     default="unconditional",
                     help="Availability estimand: independent link states (unconditional) "
                          "or exactly one failed link per trial (conditional).")
+    ap.add_argument("--out", type=str, default="results/demo")
+    add_execution_arguments(ap)
     args = ap.parse_args()
+    if args.mode == "smoke":
+        if args.cell_selector is None and args.shard is None:
+            args.topology = os.path.join(ROOT, "data", "gml", "Abilene.gml")
+        args.budget = 2
+        args.trials = 2
+    selected = select_topologies(
+        [args.topology or "synthetic"],
+        selector=args.cell_selector,
+        shard=args.shard,
+    )
+    args.topology = None if selected[0] == "synthetic" else selected[0]
+    os.makedirs(args.out, exist_ok=True)
     main(args.topology, args.budget, args.trials, args.seed, estimand=args.estimand)
 
 

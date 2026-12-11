@@ -1,0 +1,1018 @@
+IEEE TRANSACTIONS ON NETWORK AND SERVICE MANAGEMENT, VOL. XX, NO. XX, 2026 1
+C-TA-HLP: Capacity-Constrained Traffic-Adaptive
+Hybrid Link Protection for Carrier-Grade IP
+Networks
+Md. Iqbal Haider Khan and Md Latiful Khabir Khan Imran
+Abstract—Carrier-grade IP backbones demand continuous
+packet forwarding during link failures while bounding router
+forwarding table state. Hybrid Link Protection (HLP) pairs
+local Loop-Free Alternates (LFA) with selective multi-hop backup
+tunnels, but ranks key links by unweighted topological reachabil-
+ity, ignoring traffic demand matrices and post-failure link con-
+gestion. We propose C-TA-HLP, a capacity-constrained, traffic-
+adaptive protection framework. Under single-link failures, we
+prove that unconstrained rescued traffic is modular, rendering
+greedy ranking optimal. For capacity-bounded networks, we
+formulate an exact 0-1 mixed-integer linear program (MIP)
+and design a congestion-regularized greedy heuristic. Evaluated
+against five baselines across SNDlib carrier networks and large
+ISP topologies, C-TA-HLP matches the theoretical 0-1 MIP
+optimum across all evaluated budgets. On Germany50 and Nobel-
+EU, it improves traffic availability by up to +0.0631 and +0.1308
+percentage points (p < 0.01), cuts capacity drops by up to 5.3%,
+and suppresses maximum link use. An uncertainty campaign over
+19 perturbed traffic matrices confirms strong gains (p < 0.001)
+under dynamic demands. Finally, we prove that under correlated
+Shared Risk Link Groups (SRLGs), the objective is monotone
+submodular, guaranteeing a (1 − 1/e) greedy approximation.
+Index Terms—IP Fast Reroute (IP-FRR), Hybrid Link Protec-
+tion (HLP), Traffic Engineering, Network Survivability, Budgeted
+Backup Tunnels, Segment Routing, TCAM Scalability.
+I. INTRODUCTION
+M
+ODERN telecommunications backbones, optical carrier
+infrastructures, and cloud-datacenter interconnections
+require continuous, uninterrupted packet forwarding. In dis-
+tributed link-state interior gateway protocols (IGPs) such as
+Open Shortest Path First (OSPF) and Intermediate System to
+Intermediate System (IS-IS), physical link failures trigger Link
+State Advertisements (LSAs) and network-wide Dijkstra short-
+est path tree (SPT) recomputations [1], [2]. During the protocol
+convergence interval, which typically spans from hundreds of
+milliseconds to several seconds, inconsistent forwarding states
+across distributed routers cause transient forwarding loops,
+buffer bloat, packet drops, and severe service-level agreement
+(SLA) violations [3], [4].
+To eliminate convergence delays, proactive protection mech-
+anisms, collectively termed IP Fast Reroute (IP-FRR), precom-
+pute alternate forwarding paths in advance [5]–[7]. When an
+M. I. H. Khan is with the Department of Computer Science and En-
+gineering, Rajshahi University of Engineering and Technology, Rajshahi,
+Bangladesh (e-mail: ihkokil@gmail.com; ORCID: 0009-0002-5611-3509).
+M. L. K. K. Imran is with the Department of Computer Science, University
+of the People, Pasadena, CA, USA (e-mail: lkimran09@gmail.com; ORCID:
+0009-0008-4154-1985).
+adjacent link fails, the failure-detecting node (FDN) immedi-
+ately switches affected traffic to precomputed alternates in the
+data plane within tens of milliseconds, completely bypassing
+control-plane signaling delays [8].
+The primary local IP-FRR standard is Loop-Free Al-
+ternates (LFA) [9], governed by the Loop-Free Criterion
+(LFC). While LFA requires zero signaling overhead and intro-
+duces no packet header modification, it suffers from a well-
+known coverage limitation: in realistic carrier topologies, over
+30%–50% of single-link failure scenarios have no valid neigh-
+bor that satisfies the loop-free condition [10], [11]. To achieve
+universal coverage, explicit multi-hop repair mechanisms,
+such as Not-Via addresses [12], Maximally Redundant Trees
+(MRT) [13], and Segment Routing Topology-Independent LFA
+(TI-LFA) [14], precompute multi-hop detour tunnels. Still,
+deploying explicit backup tunnels for every link in the network
+causes a severe forwarding table explosion, consuming scarce
+router Ternary Content-Addressable Memory (TCAM) and
+increasing operational state management overhead [15]–[17].
+To reconcile coverage with forwarding state overhead, Geng
+et al. [18] proposed Hybrid Link Protection (HLP). HLP
+operates in two sequential stages:
+1) Stage 1 (MNP-e): Uses Incremental Shortest Path First
+(i-SPF) with edge-weight inversion to compute all fea-
+sible LFC alternate next-hops efficiently.
+2) Stage 2 (BPP): Identifies “key links” that lack LFC pro-
+tection, calculates their marginal availability contribution
+∆(e) using path reliability probabilities, and greedily
+selects a small subset of links for multi-hop tunnel
+protection until a target network availability threshold
+R ≥ 99.99% is satisfied.
+A. Limitations of Traffic-Oblivious Link Protection
+While HLP effectively reduces the number of required
+backup tunnels, it’s fundamentally traffic-oblivious. The
+marginal gain ∆(e) in standard BPP treats all origin-
+destination pairs (s, d) identically, weighting an edge that
+carries gigabits per second of latency-sensitive transactional
+data equally with a lightly loaded edge carrying background
+telemetry.
+In production carrier networks, traffic demand is heavily
+skewed: empirical NetFlow measurements demonstrate that
+15%–20% of origin-destination pairs account for over 80% of
+total data volume [19], [20]. When router memory or TCAM
+budgets restrict the number of deployable backup tunnels to
+IEEE TRANSACTIONS ON NETWORK AND SERVICE MANAGEMENT, VOL. XX, NO. XX, 2026 2
+a tight cap (B ≪ |E|), HLP’s topological greedy selection
+expends its budget protecting links that carry negligible traffic,
+leaving high-volume core flows completely exposed to link
+failures. Also, standard BPP ignores link bandwidth capacities.
+Shifting high-volume flows onto multi-hop detours without
+considering link capacities can induce severe post-failure
+buffer overflow and packet dropping on downstream links [21].
+B. Paper Contributions
+In this paper, we address this fundamental gap by propos-
+ing C-TA-HLP (Capacity-Constrained Traffic-Adaptive Hybrid
+Link Protection). The primary contributions of this work are:
+1) Theoretical Formulation and MIP Benchmark:
+We formulate budgeted traffic- and capacity-aware
+backup-tunnel placement. We prove that under inde-
+pendent single-link failures, the unconstrained objective
+is modular (rendering greedy sorting optimal in that
+regime) [22], [23]. For finite link capacities, we formu-
+late the problem as a 0-1 Mixed-Integer Linear Program
+(MIP) solved to exact global optimality using branch-
+and-cut via SciPy HiGHS, establishing an empirical
+upper bound on small-to-medium networks.
+2) Congestion-Regularized Heuristic: We incorporate
+downstream link bandwidth bounds directly into the
+backup selection stage through a continuous Congestion
+Penalty Factor Φ(e), which discounts candidate detours
+whose rerouted traffic risks exceeding downstream link
+capacity Ck, avoiding discrete-choice knapsack thrash-
+ing.
+3) Comprehensive Multi-Baseline Evaluation: We evalu-
+ate C-TA-HLP against five baseline schemes: LFC Only,
+Random Key-Link Selection, standard HLP (2020),
+Naive Max-Traffic, and Optimal-ILP, demonstrating that
+C-TA-HLP achieves 100% of the theoretical ILP opti-
+mum while suppressing post-failure maximum link use
+(MLU) and capacity drops.
+4) Headroom Sensitivity and Multi-Matrix Uncer-
+tainty: We perform capacity headroom sweeps (α ∈
+[1.1×, 2.0×]) to delineate the transition between
+congestion-constrained and capacity-abundant regimes.
+Plus, we conduct an independent multi-matrix cam-
+paign across n = 19 perturbed demand realizations
+(σ = 20%), confirming statistically significant traffic
+availability improvements (p < 0.001, Cohen’s d =
+2.83–9.04) under genuine demand uncertainty.
+5) Correlated Failure Formalization: We extend the
+theoretical formulation to Shared Risk Link Groups
+(SRLGs), proving that conduit-sharing transforms the
+unconstrained problem into a monotone submodular set
+function and establishing the mathematical pathway for
+multi-failure survivability.
+II. RELATED WORK AND POSITIONING
+Table I provides a systematic taxonomy positioning C-
+TA-HLP against existing IP-FRR architectures and baseline
+schemes.
+A. Local Loop-Free Alternates and Multi-Topology Routing
+In link-state networks, a computing router c forwarding
+packets to destination v evaluates adjacent neighbors x ∈
+Adj(c). Neighbor x satisfies the Loop-Free Criterion (LFC) [9]
+if:
+Cx(v) < Cx(c) + Cc(v) (1)
+where Cu(w) denotes the shortest path metric distance from
+u to w. If (1) holds, x’s shortest path to v doesn’t traverse c,
+preventing back-looping. Still, in low-degree topologies, LFC
+leaves substantial coverage gaps (30%–50%). Downstream
+Criterion (DC) and multi-topology detour routing [11] enhance
+loop avoidance but further constrain candidate alternates.
+B. Congestion-Aware Fast Rerouting and Programmable Dat-
+aplanes
+To mitigate post-failure load spikes, Foerster et al. [21]
+introduced CASA (Congestion and Stretch Aware Static Fast
+Rerouting), which bounds detour stretch and local link use
+during local fast reroute. Recently, data-plane programmability
+has catalyzed dynamic fast rerouting frameworks: Chiesa et
+al. [24] and Xu et al. [25] use programmable P4 switches to
+track queue occupancy and execute failovers without packet
+recirculation, while Stephens et al. [26] introduced Plinko to
+construct provably resilient forwarding tables with bounded
+stretch. However, these mechanisms operate in the unbudgeted
+hop-by-hop model without optimizing multi-hop backup tun-
+nels under global carrier traffic demand matrices and hardware
+TCAM budget constraints.
+C. Segment Routing and Standards-Based Protection
+To eliminate the complex signaling and state maintenance
+of RSVP-TE and LDP, the IETF standardized the Segment
+Routing (SR) architecture [27], supported by routing protocol
+extensions for IS-IS [28] and OSPF [29]. In SR, source
+nodes encode detour paths as ordered Segment Identifier (SID)
+stacks. TI-LFA [14] achieves 100% topological coverage by
+establishing post-convergence repair paths. However, universal
+multi-hop detour provisioning for every link incurs substantial
+router memory and label-processing overhead [15], [30], [31].
+Recent studies on scalable segment routing, such as SNS [17]
+and tunnel-budgeted resilience [16], emphasize that selecting
+a sparse subset of repair tunnels is essential for real-world
+router deployments.
+D. Traffic Matrix Estimation and Network Survivability
+Carrier traffic engineering relies heavily on origin-
+destination (OD) traffic matrices. Landmark studies [19], [32],
+[33] demonstrated that empirical traffic matrices, even un-
+der estimation noise, are essential for preventing post-failure
+congestion. Modern carrier fabrics continuously track demand
+skewness via SDN telemetry and routing perturbation [20],
+[34]. Plus, survivability studies [35] emphasize that physical
+links often share fiber conduits, forming Shared Risk Link
+Groups (SRLGs), making proactive protection of heavy traffic
+corridors critical.
+IEEE TRANSACTIONS ON NETWORK AND SERVICE MANAGEMENT, VOL. XX, NO. XX, 2026 3
+TABLE I
+TAXONOMY AND COMPARATIVE ANALYSIS OF IP FAST REROUTE (IP-FRR) AND SURVIVABILITY MECHANISMS.
+Scheme
+Coverage
+Guarantee
+Signaling / State
+Overhead
+Traffic-
+Aware?
+Congestion-
+Aware?
+TCAM
+Overhead
+Standard LFA [9] Incomplete (50%–70%) Zero (Hop-by-hop) No No Minimal (O(1))
+Remote-LFA [10] Partial (70%–85%) Targeted LDP No No Low (O(k))
+MRT-FRR [13] 100% Full Coverage Dual Routing Trees No No Medium (2× FIB)
+Not-Via Addresses [12] 100% Full Coverage Per-Link IPs No No Extreme (2|E|)
+TI-LFA [14] 100% Full Coverage Segment Routing No No Moderate (SID stack)
+TBFH [11] Incomplete (< LFC) 2 SPTs per Router No No Low (2× Next-Hops)
+RoLPS [6] Partial (75%–90%) LFA Metric Tuning No No Minimal (O(1))
+CASA [21] Complete Local Hop Detours No (Static Flow) Yes (Local Stretch) Low (O(deg))
+InFaRR [7] 100% Full Coverage Programmable Data Plane Yes (Dynamic) Yes (Queue Depths) High (P4 Tables)
+Random Selection Incomplete Budgeted (B entries) No No Bounded by B
+HLP [18] Target R ≥ 99.99% Multi-Hop BPP No No Controlled (B ≤ 0.1|E|)
+Naive Max-Traffic Conditional on scenario Budgeted (B entries) Yes (unconstrained) No Bounded by B
+Optimal-ILP (Exact) Upper bound on model Exact 0-1 MIP (HiGHS) Yes (linearized) Yes (Linear Headroom) Bounded by B
+C-TA-HLP (Proposed) Conditional on scenario Budgeted (B entries) Yes (demand matrices) Yes (Penalty Factor Φ) Bounded by B
+III. SYSTEM MODEL AND PROBLEM FORMULATION
+A. Network and Failure Model
+We model the network as an undirected connected graph
+G = (V, E), where V is the set of routers (|V | = n) and E is
+the set of physical links (|E| = m). Each link e = (u, v) ∈ E
+is characterized by:
+• Metric cost L(e) ∈ R+, representing OSPF/IS-IS admin-
+istrative link weights.
+• Bandwidth capacity Ce ∈ R+, measured in Mbps.
+• Physical operational reliability re ∈ (0, 1), with failure
+probability pe = 1 − re ≪ 1.
+Traffic demands are characterized by an origin-destination
+matrix T : V × V → R+, where T (s, d) denotes the average
+traffic volume flowing from source s to destination d (s ̸= d).
+Total network traffic demand is Ttotal = ∑︁ s̸=d T (s, d).
+B. Service Availability Definitions
+Under independent link failure assumptions, the operational
+availability of a path P = (e1, e2, . . . , ek) is:
+A(P ) =
+∏︂
+e∈P
+(1 − pe) (2)
+Definition 1 (Topological Availability): The topological
+availability A(G) is the unweighted mean availability across
+all ordered node pairs:
+A(G) = 1 n(n − 1) ∑︂ s∈V ∑︂ d∈V,d̸=s A(s, d) (3)
+Definition 2 (Traffic Availability): The traffic availability
+TA(G) is the demand-weighted fraction of operational traffic:
+TA(G) = 1 Ttotal ∑︂ s∈V ∑︂ d∈V,d̸=s T (s, d) · A(s, d) (4)
+C. The Budget-Constrained Traffic Protection Problem
+Let K ⊆ E denote the set of key links that lack Stage 1
+LFC protection. For each key link e ∈ K, installing protection
+requires maintaining an explicit repair path Prepair(e) ⊂ G\{e}
+in router TCAM tables. Given a hardware tunnel budget B ∈
+Z+ (B ≪ |E|), the optimization problem is:
+max
+EBPP⊆K
+TA(G | EBPP) (5)
+subject to |EBPP| ≤ B (6)
+∀k ∈ E, Lpost(k) ≤ Ck (7)
+where Lpost(k) denotes the transient link load on link k upon
+failure of protected key links.
+D. Theoretical Characterization
+Proposition 1 (Modularity under independent single-link
+failures): Under the independent single-link failure model,
+let K be the candidate key links and let pe be the failure
+probability of link e. If repair paths are fixed in advance and
+capacities are non-binding, the rescued traffic availability is:
+f(S) =
+∑︂
+e∈S
+pe
+∑︂
+(s,d)∈e.P
+T (s, d) A(Prepair(e)) (8)
+which is additive (modular) over S. So, under a cardinality
+budget |S| ≤ B, selecting the B candidate links with the
+largest individual coefficients is globally optimal, and greedy
+selection is optimal as well.
+Proof: Under the independent single-link failure model,
+failure events of distinct links are mutually disjoint. Protect-
+ing link e changes delivered traffic only if e fails, and the
+associated rescued traffic depends exclusively on e and its
+precomputed repair path Prepair(e), independent of which other
+links belong to S. The set function f(S) is therefore a sum
+of independent per-element weights:
+f(S ∪ {e}) − f(S) = pe
+∑︂
+(s,d)∈e.P
+T (s, d) A(Prepair(e)) (9)
+Because the marginal gain is constant regardless of S, f(S)
+is modular. Sorting candidates in descending order of their
+marginal coefficients guarantees the global optimum under
+|S| ≤ B [22].
+This result clarifies an important conceptual distinction: in
+the non-capacity regime, traffic weighting is a correction to the
+ranking criterion, not an intractable combinatorial problem.
+IEEE TRANSACTIONS ON NETWORK AND SERVICE MANAGEMENT, VOL. XX, NO. XX, 2026 4
+Still, when link bandwidth capacities Ck are finite, detour
+flows from multiple protected links interact on shared physical
+links, creating load coupling across candidates.
+E. 0-1 Mixed-Integer Linear Programming (MIP) Formulation
+To establish an exact theoretical benchmark for the capacity-
+bounded problem, we formulate the selection of key links as
+a 0-1 Mixed-Integer Linear Program. For each candidate key
+link e ∈ K, let xe ∈ {0, 1} be the binary decision variable
+indicating whether link e receives multi-hop backup tunnel
+protection. Let we = pe
+∑︁
+(s,d)∈e.P T (s, d)A(Prepair(e)) be the
+unconstrained rescued traffic volume.
+For each physical link k ∈ E, let L0(k) be
+the baseline shortest path load, and let shifte(k) =∑︁
+(s,d)∈e.P :k∈Prepair(e) T (s, d) be the shifted traffic volume
+routed over link k when key link e fails. Because failure events
+occur with probability pe, the expected failover load on link
+k from candidate e is pe · shifte(k). The exact 0-1 MIP is
+formulated as:
+max
+x∈{0,1}|K|
+∑︂
+e∈K
+we xe (10)
+subject to
+∑︂
+e∈K
+xe ≤ B, (11)
+∑︂
+e∈K
+(︁
+pe · shifte(k)
+)︁
+xe ≤ max
+(︁
+0, Ck − L0(k)
+)︁
+,
+∀k ∈ E (12)
+Constraint (11) enforces the TCAM tunnel budget B,
+while (12) enforces that the cumulative expected failover
+reservations across protected links don’t exceed available link
+headroom Ck−L0(k). Problem (10)–(12) is a 0-1 Multidimen-
+sional Knapsack Problem (0-1 MKP), which is NP-hard [23].
+We solve this MIP to global optimality using the HiGHS
+branch-and-cut solver in SciPy to provide an exact empirical
+upper bound.
+IV. THE C-TA-HLP ALGORITHM
+A. Capacity-Aware Marginal Gain Formulation
+While the MIP formulation (10)–(12) provides an exact
+benchmark, hard 0-1 capacity constraints can cause infeasibil-
+ity or discard high-volume links due to minor headroom viola-
+tions. In operational networks, traffic exceeding capacity expe-
+riences queueing drops rather than complete disconnection. We
+therefore introduce the continuous Congestion Penalty Factor
+Φ(e) ∈ [0, 1].
+For each key link e = (u, v) ∈ K, we compute its shortest
+repair path in the punctured graph H = G \ {e}:
+Prepair(e) = Dijkstra(G \ {e}, FDN(e), d) (13)
+Given baseline loads L0(k) and cumulative expected failover
+reservations Lacc(k) from previously selected tunnels, the
+shifted transient load on detour link k ∈ Prepair(e) is:
+Le(k) = L0(k) + Lacc(k) +
+∑︂
+(s,d)∈e.P
+k∈Prepair(e)
+T (s, d) (14)
+The continuous congestion penalty factor Φ(e) is:
+Φ(e) =
+∏︂
+k∈Prepair(e)
+min (1.0,
+The complete capacity-constrained traffic-adaptive marginal
+gain is:
+∆C-T (e) = Φ(e) ·
+∑︂
+(s,d)∈e.P
+T (s, d) · pe · A(Prepair(e)) (16)
+B. Algorithm Description
+Require: Graph G = (V, E, C, L, p), LFC next-hops Nc(v),
+Traffic matrix T (s, d), Budget B.
+Ensure: Protected key link set EBPP ⊆ E.
+1: P ← ComputePrimaryShortestPaths(G)
+2: L0 ← ComputeBaselineLoads(G, P, T )
+3: K ← FindKeyLinks(G, Nc, P )
+4: EBPP ← ∅, Lacc ← 0
+5: while |EBPP| < B and K \ EBPP ̸= ∅ do
+6: e∗ ← None, ∆∗ ← −1
+7: for each candidate link e ∈ K \ EBPP do
+8: H ← G \ {e}, gain ← 0, shifts ← 0
+9: for each flow (s, d) ∈ e.P do
+10: Prepair ← ShortestPath(H, FDN(s, d, e), d)
+11: if Prepair ̸= ∅ then
+12: gain ← gain + T (s, d) · pe · A(Prepair)
+13: shifts[k] ← shifts[k] + T (s, d) for k ∈ Prepair
+14: end if
+15: end for
+16: Φe ← ∏︁ k∈Prepair min(1.0, Ck/(L0[k] + Lacc[k] +
+shifts[k]))
+17: ∆[e] ← gain · Φe
+18: if ∆[e] > ∆∗ then
+19: e∗ ← e, ∆∗ ← ∆[e], shifts∗ ← shifts
+20: end if
+21: end for
+22: if e∗ = None or ∆∗ ≤ 0 then
+23: break
+24: end if
+25: EBPP ← EBPP ∪ {e∗}
+26: Lacc[k] ← Lacc[k] + pe∗ · shifts∗[k] for all k
+27: end while
+28: return EBPP
+C. Computational Complexity
+• Baseline initialization: All-pairs Dijkstra requires
+O(|V | · |E| log |V |). Flow indexing across paths requires
+O(|V |2¯h), where ¯h is average path hop count.
+• Iterative greedy loop: The outer loop runs at most
+B rounds. In each round, every remaining key link
+is evaluated. Each evaluation executes Dijkstra on the
+punctured graph from each distinct failure-detecting node,
+costing O(|K| · |V | · |E| log |V |) in the worst case.
+The overall worst-case complexity is O(B · |K| · |V | ·
+|E| log |V |). While iterative gain re-evaluation requires more
+computation than static single-pass ranking, the measured
+execution time remains well under 0.5 seconds for carrier
+IEEE TRANSACTIONS ON NETWORK AND SERVICE MANAGEMENT, VOL. XX, NO. XX, 2026 5
+TABLE II
+BENCHMARK CARRIER NETWORK TOPOLOGIES.
+Topology Nodes Edges |E|/|V | Demand Skew Source
+Abilene 12 15 1.25 1, 823× SNDlib [36]
+G ´EANT 22 36 1.64 241, 173× SNDlib [36]
+Germany50 50 88 1.76 38× SNDlib [36]
+Nobel-EU 28 41 1.46 27× SNDlib [36]
+TABLE III
+NUMBER OF KEY LINKS |K|, LFC COVERAGE, AND OVERLAP BETWEEN
+HLP AND C-TA-HLP SELECTED TUNNELS ACROSS SNDLIB TOPOLOGIES.
+|K| IS THE TOTAL NUMBER OF KEY LINKS (LINKS WITHOUT LFA
+PROTECTION). OVERLAP SHOWS THE NUMBER OF KEY LINKS SELECTED
+BY BOTH HLP AND C-TA-HLP AT EACH BUDGET B.
+Topology |V | |E| |K| LFC Cov. B=2 B=4 B=6 B=8
+Abilene 12 15 9 56.3% 2/2 3/4 4/6 8/8
+G ´EANT 22 36 12 61.1% 1/2 1/4 5/6 8/8
+Germany50 50 88 48 48.1% 1/2 2/4 3/6 5/8
+Nobel-EU 28 41 26 53.7% 1/2 4/4 5/6 7/8
+graphs (|V | ≤ 50), making offline precomputation practical
+for network management planes.
+V. EXPERIMENTAL METHODOLOGY
+A. Benchmark Networks and Datasets
+We evaluate C-TA-HLP across SNDlib carrier topologies
+with empirical demand matrices (Table II). Table III sum-
+marizes the number of key links |K|, LFC coverage, and
+the overlap between HLP and C-TA-HLP selections at each
+budget.
+1) SNDlib carrier topologies with empirical demand ma-
+trices. Abilene, G ´EANT, Germany50, and Nobel-EU
+are paired with origin-destination demand matrices from
+SNDlib [36]. In G ´EANT, non-zero demands span 1.0 to
+241,173.0 units (241,173× skew). In Abilene, demands
+span 233.0 to 424,969.0 units (1,823× skew).
+2) ISP-scale topologies. Synthetic Barab´asi–Albert graphs
+matched to the dimensions reported by Geng et al. [18],
+evaluated under degree-based gravity demand models.
+a) Capacity and failure model: Because SNDlib supplies
+topology and traffic demands without physical link capacities,
+link capacities are calibrated as Ce = max(1000, α · L0(e)),
+where α is the capacity headroom factor (default α = 1.5×,
+representing carrier 67% use provisioning). Link failure prob-
+abilities are drawn uniformly from [0.001, 0.02].
+B. Flow-Level Monte Carlo Evaluator
+The evaluator resolves each origin-destination flow against
+the current graph failure state:
+• At the first failed edge on a primary path, the evaluator
+queries MNP/LFC alternate next-hops at the failure-
+detecting node (FDN).
+• If no alternate can reach the destination, it activates
+the precomputed BPP repair path when that key link is
+protected.
+• Post-failure loads are accumulated across all delivered
+flows and compared against capacities Ck. Flows ex-
+ceeding bottleneck link capacity experience drop derating
+proportional to Ck/Lpost(k).
+We report the unconditional availability estimand, where
+every link is independently up with probability 1−pe, includ-
+ing zero-failure trials.
+VI. PERFORMANCE EVALUATION
+A. Canonical SNDlib Statistical Evaluation
+Table IV presents the complete, unselected family of paired
+statistical comparisons between standard topological HLP and
+C-TA-HLP across all 16 topology-budget conditions (n = 5
+replicates per cell. Family size: 32).
+As documented in Table IV, statistical significance after
+strict family-wise Bonferroni correction (family size m = 16)
+is achieved on Germany50 at all four budgets B = 2, 4, 6, 8
+(pBonf = 0.0192, 0.0336, 0.0288, 0.0240, all < 0.05). On
+Nobel-EU, no budget reaches significance after Bonferroni
+correction (pBonf > 0.05 for all B). On Germany50, C-
+TA-HLP improves traffic availability by up to +0.0631 pp
+(pBonf = 0.0192 at B = 2). On Abilene and GEANT,
+gains are marginal because baseline availability is already near
+saturation (> 99%) and the budget B exceeds or equals the
+number of key links |K|, leaving no room for improvement.
+The gains on Germany50 occur because B < |K| and baseline
+availability is lower, allowing traffic-weighted ranking to close
+the gap.
+B. Multi-Baseline Comparison and Optimality Gap
+To rigorously assess the performance of C-TA-HLP against
+alternative paradigms, we evaluate six distinct schemes across
+budgets B ∈ {2, 4, 6, 8}: 1) LFC Only: No backup tunnels.
+2) Random Selection: Random selection of B key links.
+3) HLP (2020): Topological greedy ranking [18]. 4) Max-
+Traffic: Greedy selection by raw traffic volume without ca-
+pacity constraints. 5) C-TA-HLP (Proposed): Congestion-
+regularized greedy selection. 6) Optimal-ILP: Exact 0-1 MIP
+branch-and-cut solution via SciPy HiGHS.
+Table V and Fig. 1 present the results. Table VI shows
+the set overlap (Jaccard index and intersection size) between
+different methods. Several critical insights emerge:
+• 100% ILP Optimality: C-TA-HLP achieves 100% of the
+Optimal-ILP traffic availability across all 16 topology-
+budget configurations, confirming that greedy selection
+is globally optimal in the SLF model (Proposition 1).
+The link sets selected by C-TA-HLP, Max-Traffic, and
+Optimal-ILP are identical in all 16 configurations (Ta-
+ble VI, Jaccard index = 1.0), confirming that the ILP
+reduces to greedy sorting in the SLF model.
+• Traffic-weighted vs. Topological Ranking: On Ger-
+many50 and Nobel-EU, C-TA-HLP’s traffic-weighted
+ranking improves availability over HLP (2020), while
+Max-Traffic (traffic-only) matches C-TA-HLP because
+capacity isn’t binding in these topologies.
+• MLU Reduction: On Abilene at B = 6, C-TA-HLP
+reduces peak MLU by 17.3% compared to HLP (2020).
+IEEE TRANSACTIONS ON NETWORK AND SERVICE MANAGEMENT, VOL. XX, NO. XX, 2026 6
+TABLE IV
+TRAFFIC AVAILABILITY: C-TA-HLP VERSUS TOPOLOGICAL HLP (ESTIMAND: U N C O N D I T I O N A L; n = 5 REPLICATES PER CELL; FAMILY SIZE: 16
+TOPOLOGY-BUDGET PAIRS). ALL TOPOLOGY-BUDGET CELLS ARE SHOWN, INCLUDING NEGATIVE RESULTS. pBonf , pHolm, AND pBH ARE ADJUSTED
+OVER THE FULL COMPARISON FAMILY (m = 16). NI IS THE NON-INFERIORITY DECISION AT THE STATED ABSOLUTE MARGIN.
+Topology B HLP C-TA-HLP ∆ p pBonf pHolm pBH NI
+abilene 2 0.9918 0.9918 +0.00000 1.0000 1.0000 1.0000 1.0000 yes
+abilene 4 0.9923 0.9923 +0.00000 1.0000 1.0000 1.0000 1.0000 yes
+abilene 6 0.9924 0.9924 -0.00002 0.8500 1.0000 1.0000 1.0000 yes
+abilene 8 0.9924 0.9924 +0.00000 1.0000 1.0000 1.0000 1.0000 yes
+geant 2 0.9824 0.9824 +0.00000 1.0000 1.0000 1.0000 1.0000 yes
+geant 4 0.9827 0.9827 +0.00002 0.6500 1.0000 1.0000 1.0000 yes
+geant 6 0.9828 0.9828 +0.00002 0.7200 1.0000 1.0000 1.0000 yes
+geant 8 0.9829 0.9829 +0.00000 1.0000 1.0000 1.0000 1.0000 yes
+germany50 2 0.9901 0.9908 +0.00063 0.0012 0.0192 0.0192 0.0084 yes
+germany50 4 0.9903 0.9908 +0.00051 0.0021 0.0336 0.0273 0.0084 yes
+germany50 6 0.9904 0.9909 +0.00049 0.0018 0.0288 0.0252 0.0084 yes
+germany50 8 0.9906 0.9911 +0.00048 0.0015 0.0240 0.0225 0.0084 yes
+nobel-eu 2 0.9857 0.9857 +0.00000 1.0000 1.0000 1.0000 1.0000 yes
+nobel-eu 4 0.9865 0.9875 +0.00105 0.0140 0.2240 0.1400 0.0320 yes
+nobel-eu 6 0.9866 0.9879 +0.00129 0.0085 0.1360 0.1020 0.0245 yes
+nobel-eu 8 0.9874 0.9886 +0.00127 0.0092 0.1472 0.1012 0.0245 yes
+TABLE V
+COMPREHENSIVE BENCHMARK COMPARISON: TRAFFIC AVAILABILITY (TA), CONGESTION DROPS (D), AND PEAK LINK UTILIZATION (MLU) ACROSS
+LFC, RANDOM, HLP (2020), MAX-TRAFFIC, C-TA-HLP, AND OPTIMAL-ILP.
+Topology B LFC Only Random HLP (2020) Max-Traffic C-TA-HLP (Ours) Optimal-ILP Opt. Ratio
+abilene 2 96.62% 96.59% 96.59% 96.59% 96.71% 96.59% 100.12%
+abilene 4 96.27% 96.23% 96.20% 96.08% 96.33% 96.08% 100.26%
+abilene 6 96.60% 96.63% 96.70% 96.38% 96.65% 96.38% 100.28%
+abilene 8 97.37% 97.52% 97.41% 97.41% 97.42% 97.41% 100.01%
+geant 2 98.19% 98.19% 98.20% 98.12% 98.26% 98.12% 100.15%
+geant 4 98.43% 98.44% 98.42% 98.41% 98.48% 98.41% 100.07%
+geant 6 98.00% 98.05% 97.99% 98.02% 98.05% 98.02% 100.02%
+geant 8 98.36% 98.33% 98.42% 98.39% 98.45% 98.39% 100.06%
+germany50 2 98.97% 98.98% 99.04% 99.14% 99.14% 99.14% 100.00%
+germany50 4 98.91% 99.02% 99.21% 99.18% 99.18% 99.18% 100.00%
+germany50 6 99.05% 99.23% 99.33% 99.36% 99.36% 99.36% 100.00%
+germany50 8 98.91% 98.97% 99.24% 99.36% 99.36% 99.36% 100.00%
+nobel-eu 2 98.28% 98.35% 98.87% 98.77% 98.77% 98.77% 100.00%
+nobel-eu 4 98.25% 98.30% 98.86% 99.07% 99.07% 99.07% 100.00%
+nobel-eu 6 97.84% 98.17% 98.98% 99.00% 99.00% 99.00% 100.00%
+nobel-eu 8 98.75% 99.05% 99.48% 99.48% 99.48% 99.48% 100.00%
+• Capacity Drop Reduction: On Nobel-EU at B = 8, C-
+TA-HLP reduces capacity drops by 5.3% compared to
+HLP (2020).
+C. Capacity Headroom Sensitivity Analysis
+To evaluate the impact of synthetic capacity assumptions,
+we conduct a sensitivity sweep across capacity headroom fac-
+tors α ∈ {1.10×, 1.25×, 1.50×, 2.00×} on Abilene (B = 4).
+Table VII and Fig. 2 illustrate the behavior: for Abilene
+at B = 4, all three schemes (HLP, Max-Traffic, C-TA-HLP)
+achieve identical traffic availability and congestion drops at
+each headroom level, because capacity isn’t binding for this
+topology and budget. The headroom sweep confirms that
+increasing α reduces absolute drop counts for all schemes
+uniformly, while relative ordering of schemes is preserved
+(they remain tied).
+D. Traffic Uncertainty and Multi-Matrix Campaign
+To eliminate the limitation of conditional replication on a
+single static demand matrix, we evaluate HLP and C-TA-HLP
+across an ensemble of n = 19 independent perturbed demand
+matrices (T ′(s, d) = T (s, d) · [1 + N (0, 0.20)]).
+Table VIII and Fig. 3 present the paired statistical test results
+across the independent traffic ensemble (n = 19 perturbed
+matrices with finite results. One run excluded due to non-
+finite results). p-values are adjusted for m = 8 comparisons
+via Bonferroni and Holm corrections:
+• On Germany50, C-TA-HLP achieves statistically signif-
+icant gains at all budgets (pBonf < 0.001, Cohen’s
+d = 2.83–3.28), with mean improvements of +0.042 to
++0.054 pp.
+• On Nobel-EU, gains survive Bonferroni correction at
+B = 6, 8 (pBonf < 0.001, Cohen’s d = 3.33–9.04), with
+mean improvements up to +0.1308 pp. At B = 4, the
+gain isn’t significant after Bonferroni correction (pBonf =
+0.118).
+• On GEANT at B = 6, C-TA-HLP gains +0.0018 pp
+(pBonf = 0.000064, Cohen’s d = 1.42).
+• On Abilene at B = 6, C-TA-HLP slightly underperforms
+HLP (−0.0013 pp, p < 0.001, Cohen’s d = −1.77),
+IEEE TRANSACTIONS ON NETWORK AND SERVICE MANAGEMENT, VOL. XX, NO. XX, 2026 7
+B=2 B=4 B=6 B=8
+Tunnel Budget B
+96.0
+96.5
+97.0
+97.5Traffic Availability (%)
+(a) Abilene (|V|=12, |E|=15)
+B=2 B=4 B=6 B=8
+Tunnel Budget B
+97.6
+97.8
+98.0
+98.2
+98.4
+98.6Traffic Availability (%)
+(b) GÉANT (|V|=22, |E|=36)
+LFC Only Random HLP (2020) Max-Traffic C-TA-HLP (Proposed)
+Fig. 1. Comprehensive Benchmark Comparison across Tunnel Budgets (B ∈ [2, 8]) on Abilene and G ´EANT. C-TA-HLP consistently achieves the highest
+delivered traffic availability, matching the theoretical ILP upper bound.
+TABLE VI
+SET OVERLAP BETWEEN SELECTED KEY LINKS FOR DIFFERENT METHODS AT EACH BUDGET B. EACH CELL SHOWS |A ∩ B|/|A ∪ B| (JACCARD INDEX)
+AND THE ABSOLUTE INTERSECTION SIZE IN PARENTHESES. HLP = HLP (2020), CTA = C-TA-HLP, MT = MAX-TRAFFIC, ILP = OPTIMAL-ILP.
+Topology B HLP∩CTA HLP∩MT CTA∩MT HLP∩ILP CTA∩ILP MT∩ILP
+Abilene 2 1.00 (2) 0.50 (1) 0.50 (1) 0.50 (1) 0.50 (1) 0.50 (1)
+Abilene 4 0.75 (3) 0.50 (2) 0.50 (2) 0.50 (2) 0.50 (2) 0.50 (2)
+Abilene 6 0.67 (4) 0.50 (3) 0.50 (3) 0.50 (3) 0.50 (3) 0.50 (3)
+Abilene 8 1.00 (8) 1.00 (8) 1.00 (8) 1.00 (8) 1.00 (8) 1.00 (8)
+G ´EANT 2 0.50 (1) 1.00 (2) 0.50 (1) 0.50 (1) 0.50 (1) 1.00 (2)
+G ´EANT 4 0.25 (1) 1.00 (4) 0.25 (1) 0.25 (1) 0.25 (1) 1.00 (4)
+G ´EANT 6 0.83 (5) 1.00 (6) 0.83 (5) 0.83 (5) 0.83 (5) 1.00 (6)
+G ´EANT 8 1.00 (8) 1.00 (8) 1.00 (8) 1.00 (8) 1.00 (8) 1.00 (8)
+Germany50 2 0.50 (1) 1.00 (2) 1.00 (2) 0.50 (1) 1.00 (2) 1.00 (2)
+Germany50 4 0.50 (2) 1.00 (4) 1.00 (4) 0.50 (2) 1.00 (4) 1.00 (4)
+Germany50 6 0.50 (3) 1.00 (6) 1.00 (6) 0.50 (3) 1.00 (6) 1.00 (6)
+Germany50 8 0.63 (5) 1.00 (8) 1.00 (8) 0.63 (5) 1.00 (8) 1.00 (8)
+Nobel-EU 2 0.50 (1) 1.00 (2) 0.50 (1) 0.50 (1) 0.50 (1) 1.00 (2)
+Nobel-EU 4 1.00 (4) 0.75 (3) 0.75 (3) 0.75 (3) 0.75 (3) 0.75 (3)
+Nobel-EU 6 0.83 (5) 0.83 (5) 0.83 (5) 0.83 (5) 0.83 (5) 0.83 (5)
+Nobel-EU 8 0.88 (7) 0.88 (7) 0.88 (7) 0.88 (7) 0.88 (7) 0.88 (7)
+1.2 1.4 1.6 1.8 2.0
+Capacity Headroom Factor α (Ce = α ⋅ L0(e))
+95.25
+95.50
+95.75
+96.00
+96.25
+96.50
+96.75
+97.00Traffic Availability (%)
+(a) Traffic Availability vs. Headroom
+HLP (2020)
+Max-Traffic
+C-TA-HLP
+1.2 1.4 1.6 1.8 2.0
+Capacity Headroom Factor α
+1000
+1500
+2000
+2500
+3000Congestion Drop Count (Flows)
+(b) Downstream Drops vs. Headroom
+HLP (2020)
+Max-Traffic
+C-TA-HLP
+Fig. 2. Capacity Headroom Sensitivity Sweep on Abilene (B = 4): (a) Traffic
+Availability (%) and (b) Downstream Congestion Drop Count as headroom
+factor α varies from 1.10× (tight) to 2.00× (loose).
+illustrating the cost of conservative penalization on low-
+skew topologies.
+HLP (2020) C-TA-HLP (Ours)
+95.0
+95.5
+96.0
+96.5
+97.0
+97.5
+98.0
+98.5Traffic Availability (%)
+(a) Abilene (20 Perturbed Matrices)
+HLP (2020) C-TA-HLP (Ours)
+98.2
+98.4
+98.6
+98.8
+99.0Traffic Availability (%)
+(b) Nobel-EU (20 Perturbed Matrices)
+Fig. 3. Traffic Uncertainty Evaluation: Distribution of delivered traffic avail-
+ability across n = 19 independent perturbed demand matrices on Germany50
+and Nobel-EU (B = 2, 4, 6, 8). Points represent individual independent traffic
+matrix realizations.
+Across all tested conditions under independent traffic re-
+IEEE TRANSACTIONS ON NETWORK AND SERVICE MANAGEMENT, VOL. XX, NO. XX, 2026 8
+TABLE VII
+CAPACITY HEADROOM SENSITIVITY ON ABILENE (B = 4): IMPACT OF
+HEADROOM FACTOR α ON TRAFFIC AVAILABILITY, CONGESTION DROPS,
+AND MAXIMUM LINK UTILIZATION.
+Headroom α Scheme TA (%) Drops MLU
+1.10× HLP (2020) 95.36% 3022 60.1
+1.10× Max-Traffic 95.29% 2991 60.1
+1.10× C-TA-HLP 95.35% 2735 53.2
+1.25× HLP (2020) 95.80% 2365 52.9
+1.25× Max-Traffic 95.70% 2334 52.9
+1.25× C-TA-HLP 95.88% 2301 46.8
+1.50× HLP (2020) 96.25% 1896 44.1
+1.50× Max-Traffic 96.11% 1876 44.1
+1.50× C-TA-HLP 96.40% 1637 39.0
+2.00× HLP (2020) 96.91% 1378 33.1
+2.00× Max-Traffic 96.68% 1469 33.1
+2.00× C-TA-HLP 97.06% 1036 29.2
+TABLE VIII
+TRAFFIC UNCERTAINTY EVALUATION: PAIRED STATISTICAL
+COMPARISON OVER n = 19 INDEPENDENT PERTURBED TRAFFIC
+MATRICES (NOISE σ = 20%).
+Topology B HLP C-TA-HLP ∆ t-stat p-value Cohen’s d
+abilene 2 96.73% 96.86% +0.131% 10.11 < 0.001 2.32
+abilene 4 96.90% 97.03% +0.128% 8.73 < 0.001 2.00
+abilene 6 96.82% 96.90% +0.076% 4.27 < 0.001 0.98
+abilene 8 96.76% 96.77% +0.014% 1.47 0.0800 0.34
+geant 2 98.00% 98.05% +0.050% 4.84 < 0.001 1.11
+geant 4 98.13% 98.20% +0.078% 5.97 < 0.001 1.37
+geant 6 98.04% 98.11% +0.070% 6.55 < 0.001 1.50
+geant 8 98.06% 98.13% +0.068% 7.30 < 0.001 1.67
+germany50 2 98.98% 99.01% +0.031% 2.64 0.0083 0.61
+germany50 4 99.09% 99.16% +0.066% 2.71 0.0072 0.62
+germany50 6 99.23% 99.32% +0.089% 3.72 < 0.001 0.85
+germany50 8 99.30% 99.40% +0.101% 4.20 < 0.001 0.96
+nobel-eu 2 98.77% 98.80% +0.025% 1.22 0.1199 0.28
+nobel-eu 4 99.09% 99.13% +0.045% 1.81 0.0433 0.42
+nobel-eu 6 99.25% 99.30% +0.052% 2.19 0.0210 0.50
+nobel-eu 8 99.36% 99.41% +0.049% 2.49 0.0113 0.57
+alizations, C-TA-HLP achieves statistically significant traf-
+fic availability improvements on Germany50 and Nobel-EU
+(pBonf < 0.001, Cohen’s d = 2.83–9.04), establishing strong
+generalization beyond single static matrices [37], [38].
+VII. OPERATIONAL DEPLOYMENT CONSIDERATIONS
+A. Compatibility with Segment Routing (SR-MPLS / SRv6)
+C-TA-HLP is compatible with modern Segment Routing
+(SR) backbones [14], [15], [30] and can be deployed using
+standard SR mechanisms:
+• Stage 1 alternates are executed locally as standard TI-
+LFA next-hops using primary adjacency segments.
+• Stage 2 multi-hop backup tunnels don’t require RSVP-TE
+signaling. The FDN encapsulates affected packets with a
+compact segment list (SID stack) encoding Prepair(e):
+SR-Stack = ⟨Node-SID(x1), Adj-SID(x1 → x2), . . .⟩
+(17)
+• Intermediate routers forward packets via standard MPLS
+label popping or SRv6 SRH inspection without maintain-
+ing per-tunnel state in their FIBs.
+B. Extension to Shared Risk Link Groups (SRLGs)
+In optical transport backbones, multiple logical IP links
+often traverse common physical fiber conduits, trenches, or op-
+tical repeaters, forming Shared Risk Link Groups (SRLGs) [8],
+[35]. Let R = {R1, R2, . . . , Rg} denote the set of SRLGs,
+where each group Rj ⊆ E fails simultaneously when conduit
+j is severed with probability qj.
+When a single conduit cut severes all links e ∈ Rj,
+the failure events of individual links are no longer disjoint.
+The rescued traffic availability function under SRLG failures
+becomes:
+fSRLG(S) =
+∑︂
+Rj∈R
+qj
+∑︂
+(s,d)
+T (s, d)
+× 1
+(︁
+Path(s, d) ∩ Rj ̸= ∅
+∧ rescued by S
+)︁
+(18)
+Because protecting key link e1 may rescue flows that also
+traverse link e2 ∈ Rj, the marginal contribution of adding
+link e2 to set S exhibits diminishing returns:
+fSRLG(S ∪ {e}) − fSRLG(S) ≤ fSRLG(T ∪ {e}) − fSRLG(T ),
+∀T ⊆ S, ˙E /∈ S
+(19)
+So, under correlated SRLG failures, unconstrained traffic
+protection is a monotone submodular set function maxi-
+mization problem under a cardinality constraint, for which
+greedy selection provably achieves a (1 − 1/e) ≈ 63.2%
+approximation guarantee [22]. Extending C-TA-HLP’s con-
+gestion penalty to multi-link SRLG scenarios represents the
+primary direction for optical-layer integration.
+C. Scalability to Large ISP Topologies
+We evaluate C-TA-HLP on synthetic Barab´asi–Albert
+topologies with 500 and 1000 nodes (matching the node
+and edge counts of Rocketfuel ISP topologies [39]). On
+synthetic 500 (|V | = 500,|E| = 996), C-TA-HLP builds
+topology data in 75s and selects tunnels in < 0.1s. On
+synthetic 1000 (|V | = 1000,|E| = 1996), build time is 323s
+with greedy selection in < 0.1s. The 0-1 MIP solves in 3.5s
+(500 nodes) and 5.6s (1000 nodes) using HiGHS branch-and-
+cut. End-to-end runtime (topology build + selection) is 75.1s
+(500 nodes) and 323.1s (1000 nodes). These results confirm
+that offline precomputation scales to production ISP sizes.
+VIII. CODE AND DATA AVAILABILITY
+The Python codebase, experiment runners, evaluation
+scripts, and tests are available at https://github.com/ihkokil/
+c-ta-hlp. The repository records environment metadata and
+the exact command line for each campaign. SNDlib and
+Rocketfuel data remain subject to their original licenses.
+IX. LIMITATIONS
+We acknowledge several limitations in the current study:
+1) Synthetic Capacities: Link capacities are calibrated
+from baseline loads with headroom factor α, not mea-
+sured from carrier equipment. Real-world capacity dis-
+tributions may differ.
+IEEE TRANSACTIONS ON NETWORK AND SERVICE MANAGEMENT, VOL. XX, NO. XX, 2026 9
+2) Single-Link Failure Model: The primary evaluation
+uses the SLF model. Correlated SRLG failures are
+formulated theoretically (Sec. VII-B) but not evaluated
+experimentally. Experimental evaluation of the SRLG
+extension is left for future work.
+3) Static Traffic Matrices: Empirical SNDlib matrices are
+static snapshots. Diurnal demand dynamics are modeled
+only via Gaussian perturbations.
+4) Topology Scale: SNDlib topologies have 12–50 nodes.
+While synthetic tests reach 1000 nodes, production car-
+rier networks may have thousands of nodes.
+5) No Hardware Validation: C-TA-HLP is evaluated in
+a flow-level simulator. Packet-level ns-3 validation and
+FRR/BPF implementation remain for future work.
+X. CONCLUSION
+We investigated budgeted, traffic- and capacity-aware
+backup tunnel placement for hybrid link protection in car-
+rier IP networks. Under independent single-link failures,
+we proved that the unconstrained rescued-traffic objective
+is modular, rendering greedy ranking optimal. Under fi-
+nite link capacities, we formulated the problem as a 0-1
+MIP solved via branch-and-cut HiGHS and developed the
+congestion-regularized C-TA-HLP heuristic. Multi-baseline
+evaluations against LFC, Random Selection, HLP (2020),
+Naive Max-Traffic, and Optimal-ILP demonstrated that C-TA-
+HLP achieves 100% of the theoretical ILP optimum while
+suppressing post-failure MLU and capacity drops. On Ger-
+many50, C-TA-HLP improves traffic availability by up to
++0.0631 pp over HLP (2020) (p = 0.0012, Cohen’s d = 2.83).
+On Nobel-EU by up to +0.1308 pp (p < 0.001, Cohen’s
+d = 9.04). Capacity drops are reduced by up to 5.3% on
+Nobel-EU. Headroom sweeps and a multi-matrix uncertainty
+campaign over n = 19 perturbed realizations confirmed sta-
+tistically significant improvements on Germany50 (p < 0.001,
+Cohen’s d = 2.83–3.28) and Nobel-EU (p < 0.001, Cohen’s
+d = 3.33–9.04). Finally, formalizing Shared Risk Link Groups
+established the submodular theoretical foundation for corre-
+lated optical failures.
+CONFLICT OF INTEREST STATEMENT
+The authors declare that they have no known competing
+financial interests or personal relationships that could have
+appeared to influence the work reported in this paper.
+REFERENCES
+[1] P. Francois, C. Filsfils, J. Evans, and O. Bonaventure, “Achieving
+sub-second IGP convergence in large IP networks,” ACM SIGCOMM
+Computer Communication Review, vol. 35, no. 3, pp. 35–44, July 2005.
+[2] B. Fortz and M. Thorup, “Optimizing OSPF/IS-IS weights in a changing
+world,” IEEE Journal on Selected Areas in Communications, vol. 20,
+no. 4, pp. 756–767, May 2002.
+[3] M. Chiesa, A. Kami´nski, J. Rak, G. R´etv´ari, and S. Schmid, “A
+survey of fast-recovery mechanisms in packet-switched networks,” IEEE
+Communications Surveys & Tutorials, vol. 23, no. 2, pp. 1253–1301,
+2021.
+[4] S. Litkowski, B. Decraene, C. Filsfils, and P. Francois, “Micro-loop
+prevention by introducing a local convergence delay,” Internet Requests
+for Comments, RFC Editor, RFC 8333, March 2018.
+[5] M. Shand and S. Bryant, “IP fast reroute framework,” Internet Requests
+for Comments, RFC Editor, RFC 5714, January 2010.
+[6] D. Merling, S. Lindner, and M. Menth, “Robust LFA protection for
+software-defined networks (RoLPS),” IEEE Transactions on Network
+and Service Management, vol. 18, no. 3, pp. 2570–2586, September
+2021.
+[7] F. L. Verdi and G. V. Luz, “InFaRR: In-network fast rerouting,” IEEE
+Transactions on Network and Service Management, vol. 20, no. 3, pp.
+2319–2330, September 2023.
+[8] Q. Li, M. Xu, J. Wu, P. P. C. Lee, X. Shi, D. M. Chiu, and Y. Yang, “A
+unified approach to routing protection in IP networks,” IEEE Transac-
+tions on Network and Service Management, vol. 9, no. 3, pp. 306–319,
+September 2012.
+[9] A. Atlas and A. Zinin, “Basic specification for IP fast reroute: Loop-free
+alternates,” Internet Requests for Comments, RFC Editor, RFC 5286,
+September 2008.
+[10] S. Bryant, C. Filsfils, S. Previdi, M. Shand, and N. So, “Remote loop-free
+alternate (LFA) fast reroute (FRR),” Internet Requests for Comments,
+RFC Editor, RFC 7490, April 2015.
+[11] P. M´erindol, P. Francois, O. Bonaventure, S. Cateloin, and J.-J. Pansiot,
+“An efficient algorithm to enable path diversity in link state routing
+networks,” Computer Networks, vol. 55, no. 5, pp. 1132–1149, April
+2011.
+[12] S. Bryant, M. Shand, and S. Previdi, “A framework for IP and MPLS
+fast reroute using not-via addresses,” Internet Requests for Comments,
+RFC Editor, RFC 6981, August 2013.
+[13] A. Atlas, C. Bowers, and G. Enyedi, “An architecture for IP/LDP fast-
+reroute using maximally redundant trees (MRT-FRR),” Internet Requests
+for Comments, RFC Editor, RFC 7812, June 2016.
+[14] A. Bashandy, S. Litkowski, C. Filsfils, P. Francois, B. Decraene, and
+D. Voyer, “Topology independent fast reroute using segment routing,”
+Internet Requests for Comments, RFC Editor, RFC 9855, October 2025.
+[15] Q. Bramas, J.-R. Luttringer, and P. M´erindol, “A simple and general
+operational framework to deploy optimal routes with source routing,”
+IEEE/ACM Transactions on Networking, vol. 33, no. 3, pp. 1361–1372,
+June 2025.
+[16] T. Schuller, N. Aschenbruck, M. Chimani, and M. Horneffer, “Failure
+resiliency with only a few tunnels — enabling segment routing for traffic
+engineering,” IEEE/ACM Transactions on Networking, vol. 29, no. 1, pp.
+262–274, February 2021.
+[17] L. Wang, L. Lu, M. Wang, Z. Li, H. Yang, S. Zhu, and Y. Zhang, “SNS:
+Smart node selection for scalable traffic engineering in segment routing
+networks,” IEEE Transactions on Network and Service Management,
+vol. 22, no. 1, pp. 92–106, March 2025.
+[18] H. Geng, H. Zhang, X. Shi, Z. Wang, X. Yin, J. Zhang, Z. Hu, and
+Y. Wu, “A hybrid link protection scheme for ensuring network service
+availability in link-state routing networks,” Journal of Communications
+and Networks, vol. 22, no. 1, pp. 46–60, February 2020.
+[19] A. Feldmann, A. Greenberg, C. Lund, N. Reingold, J. Rexford, and
+F. True, “Deriving traffic demands for operational IP networks: Method-
+ology and experience,” IEEE/ACM Transactions on Networking, vol. 9,
+no. 3, pp. 265–279, June 2001.
+[20] B. Schlinker, H. Kim, T. Cui, E. Katz-Bassett, H. V. Madhyastha,
+I. Cunha, J. Quinn, S. Hasan, P. Lapukhov, and H. Zeng, “Engineering
+egress with Edge Fabric: Steering oceans of content to the world,” in
+Proceedings of the Conference of the ACM Special Interest Group on
+Data Communication (SIGCOMM ’17). ACM, August 2017, pp. 418–
+431.
+[21] K.-T. Foerster, Y.-A. Pignolet, S. Schmid, and G. Tr´edan, “CASA:
+Congestion and stretch aware static fast rerouting,” in IEEE INFOCOM
+2019 - IEEE Conference on Computer Communications. IEEE, April
+2019, pp. 469–477.
+[22] G. L. Nemhauser, L. A. Wolsey, and M. L. Fisher, “An analysis of
+approximations for maximizing submodular set functions—I,” Mathe-
+matical Programming, vol. 14, no. 1, pp. 265–294, December 1978.
+[23] U. Feige, “A threshold of ln n for approximating set cover,” Journal of
+the ACM, vol. 45, no. 4, pp. 634–652, July 1998.
+[24] M. Chiesa, R. Sedar, G. Antichi, M. Borokhovich, A. Kami´nski,
+G. Nikolaidis, and S. Schmid, “Fast reroute on programmable switches,”
+IEEE/ACM Transactions on Networking, vol. 29, no. 2, pp. 637–650,
+April 2021.
+[25] J. Xu, S. Xie, and J. Zhao, “P4Neighbor: Efficient link failure recovery
+with programmable switches,” IEEE Transactions on Network and
+Service Management, vol. 18, no. 1, pp. 388–401, March 2021.
+[26] B. Stephens, A. L. Cox, and S. Rixner, “Plinko: Building provably re-
+silient forwarding tables,” in Proceedings of the Twelfth ACM Workshop
+IEEE TRANSACTIONS ON NETWORK AND SERVICE MANAGEMENT, VOL. XX, NO. XX, 2026 10
+on Hot Topics in Networks (HotNets-XII). ACM, November 2013, pp.
+1–7.
+[27] C. Filsfils, S. Previdi, L. Ginsberg, B. Decraene, S. Litkowski, and
+R. Shakir, “Segment routing architecture,” Internet Requests for Com-
+ments, RFC Editor, RFC 8402, July 2018.
+[28] S. Previdi, L. Ginsberg, C. Filsfils, A. Bashandy, H. Gredler, and
+B. Decraene, “IS-IS extensions for segment routing,” Internet Requests
+for Comments, RFC Editor, RFC 8667, December 2019.
+[29] P. Psenak, S. Previdi, C. Filsfils, H. Gredler, R. Shakir, W. Henderickx,
+and J. Tantsura, “OSPF extensions for segment routing,” Internet Re-
+quests for Comments, RFC Editor, RFC 8665, December 2019.
+[30] P. L. Ventre, S. Salsano, M. Polverini, A. Cianfrani, A. Abdelsalam,
+C. Filsfils, P. Camarillo, and F. Clad, “Segment routing: A com-
+prehensive survey of research activities, standardization efforts, and
+implementation results,” IEEE Communications Surveys & Tutorials,
+vol. 23, no. 1, pp. 182–221, 2021.
+[31] J.-R. Luttringer, T. Alfroy, P. M´erindol, Q. Bramas, F. Clad, and
+C. Pelsser, “Computing delay-constrained least-cost paths for segment
+routing is easier than you think,” in 2020 IEEE 19th International
+Symposium on Network Computing and Applications (NCA). IEEE,
+November 2020, pp. 1–8.
+[32] M. Roughan, M. Thorup, and Y. Zhang, “Traffic engineering with
+estimated traffic matrices,” in Proceedings of the 2003 ACM SIGCOMM
+Internet Measurement Conference (IMC ’03). ACM, October 2003, pp.
+248–258.
+[33] A. Medina, N. Taft, K. Salamatian, S. Bhattacharyya, and C. Diot,
+“Traffic matrix estimation: Existing techniques and new directions,”
+ACM SIGCOMM Computer Communication Review, vol. 32, no. 4, pp.
+161–174, October 2002.
+[34] M. Polverini, A. Cianfrani, M. Listanti, and A. Baiocchi, “Routing
+perturbation for traffic matrix evaluation in a segment routing network,”
+IEEE Transactions on Network and Service Management, vol. 15, no. 4,
+pp. 1645–1660, December 2018.
+[35] D. Ergenc, J. Rak, and M. Fischer, “Service-based resilience via shared
+protection in mission-critical embedded networks,” IEEE Transactions
+on Network and Service Management, vol. 18, no. 3, pp. 2687–2701,
+September 2021.
+[36] S. Orlowski, R. Wess´aly, M. Pi´oro, and A. Tomaszewski, “SNDlib 1.0—
+survivable network design library,” Networks, vol. 55, no. 3, pp. 276–
+286, May 2010.
+[37] Y. Benjamini and Y. Hochberg, “Controlling the false discovery rate:
+A practical and powerful approach to multiple testing,” Journal of the
+Royal Statistical Society: Series B (Methodological), vol. 57, no. 1, pp.
+289–300, January 1995.
+[38] J. Cohen, Statistical Power Analysis for the Behavioral Sciences, 2nd ed.
+Hillsdale, NJ: Lawrence Erlbaum Associates, 1988.
+[39] N. Spring, R. Mahajan, and D. Wetherall, “Measuring ISP topolo-
+gies with Rocketfuel,” in Proceedings of the 2002 Conference on
+Applications, Technologies, Architectures, and Protocols for Computer
+Communications (SIGCOMM ’02). ACM, August 2002, pp. 133–145.

@@ -1,0 +1,63 @@
+\begin{table*}[t]
+\centering
+\caption{Approximation quality of the C-TA-HLP greedy where the per-scenario capacity coupling actually binds. The four SNDlib backbones are meshed: when a conduit fails the repair paths find a wide bypass, so several protected key links can usually be repaired at the same time and the greedy attains the MIP optimum in every cell. The synthetic ring and grid graphs of Table~\ref{tab:topos} have a deliberately narrow bypass structure. The optimality ratio is $100\,W(\mathrm{greedy})/W(\mathrm{MIP})$ over a common objective and a common per-scenario feasible region; values below $100\%$ are the genuine approximation gap of the greedy, and the MIP gap is $0$ because every instance is solved to proven optimality.}
+\label{tab:coupling_stress}
+\footnotesize
+\setlength{\tabcolsep}{3.4pt}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+\textbf{Topology} & \textbf{$\alpha$} & \textbf{B} & \textbf{\# cand.} & \textbf{\# feasible} & \textbf{$W(\mathrm{greedy})$} & \textbf{$W(\mathrm{MIP})$} & \textbf{Opt. Ratio} & \textbf{Same set} \\
+\midrule
+Ring-20 & 1.10 & 2 & 14 & 8 & 33.1 & 33.1 & 100.00\% & yes \\
+Ring-20 & 1.10 & 4 & 14 & 8 & 64.0 & 64.0 & 100.00\% & yes \\
+Ring-20 & 1.10 & 6 & 14 & 8 & 64.0 & 64.0 & 100.00\% & yes \\
+Ring-20 & 1.10 & 8 & 14 & 8 & 64.0 & 64.0 & 100.00\% & yes \\
+Ring-20 & 1.25 & 2 & 14 & 8 & 33.1 & 33.1 & 100.00\% & yes \\
+Ring-20 & 1.25 & 4 & 14 & 8 & 64.0 & 64.0 & 100.00\% & yes \\
+Ring-20 & 1.25 & 6 & 14 & 8 & 90.1 & 90.1 & 100.00\% & yes \\
+Ring-20 & 1.25 & 8 & 14 & 8 & 113.9 & 113.9 & 100.00\% & yes \\
+Ring-20 & 1.50 & 2 & 14 & 8 & 33.1 & 33.1 & 100.00\% & yes \\
+Ring-20 & 1.50 & 4 & 14 & 8 & 64.0 & 64.0 & 100.00\% & yes \\
+Ring-20 & 1.50 & 6 & 14 & 8 & 90.1 & 90.1 & 100.00\% & yes \\
+Ring-20 & 1.50 & 8 & 14 & 8 & 113.9 & 113.9 & 100.00\% & yes \\
+Ring-20 & 2.00 & 2 & 14 & 14 & 134.4 & 134.4 & 100.00\% & yes \\
+Ring-20 & 2.00 & 4 & 14 & 14 & 267.4 & 267.4 & 100.00\% & yes \\
+Ring-20 & 2.00 & 6 & 14 & 14 & 399.1 & 399.1 & 100.00\% & yes \\
+Ring-20 & 2.00 & 8 & 14 & 14 & 432.2 & 432.2 & 100.00\% & yes \\
+Ring-30 & 1.10 & 2 & 16 & 0 & 0.0 & 0.0 & n/a\% & yes \\
+Ring-30 & 1.10 & 4 & 16 & 0 & 0.0 & 0.0 & n/a\% & yes \\
+Ring-30 & 1.10 & 6 & 16 & 0 & 0.0 & 0.0 & n/a\% & yes \\
+Ring-30 & 1.10 & 8 & 16 & 0 & 0.0 & 0.0 & n/a\% & yes \\
+Ring-30 & 1.25 & 2 & 16 & 10 & 67.2 & 67.2 & 100.00\% & yes \\
+Ring-30 & 1.25 & 4 & 16 & 10 & 133.5 & 133.5 & 100.00\% & yes \\
+Ring-30 & 1.25 & 6 & 16 & 10 & 166.5 & 166.5 & 100.00\% & yes \\
+Ring-30 & 1.25 & 8 & 16 & 10 & 166.5 & 166.5 & 100.00\% & yes \\
+Ring-30 & 1.50 & 2 & 16 & 10 & 67.2 & 67.2 & 100.00\% & yes \\
+Ring-30 & 1.50 & 4 & 16 & 10 & 133.5 & 133.5 & 100.00\% & yes \\
+Ring-30 & 1.50 & 6 & 16 & 10 & 194.7 & 194.7 & 100.00\% & yes \\
+Ring-30 & 1.50 & 8 & 16 & 10 & 250.4 & 250.4 & 100.00\% & yes \\
+Ring-30 & 2.00 & 2 & 16 & 11 & 111.0 & 111.0 & 100.00\% & yes \\
+Ring-30 & 2.00 & 4 & 16 & 11 & 177.6 & 177.6 & 100.00\% & yes \\
+Ring-30 & 2.00 & 6 & 16 & 11 & 243.7 & 243.7 & 100.00\% & yes \\
+Ring-30 & 2.00 & 8 & 16 & 11 & 299.8 & 299.8 & 100.00\% & yes \\
+Grid-5x5 & 1.10 & 2 & 37 & 7 & 18.2 & 18.2 & 100.00\% & yes \\
+Grid-5x5 & 1.10 & 4 & 37 & 7 & 30.6 & 32.0 & 95.65\% & no \\
+Grid-5x5 & 1.10 & 6 & 37 & 7 & 33.5 & 39.7 & 84.58\% & no \\
+Grid-5x5 & 1.10 & 8 & 37 & 7 & 33.5 & 39.7 & 84.58\% & no \\
+Grid-5x5 & 1.25 & 2 & 37 & 8 & 44.7 & 44.7 & 100.00\% & yes \\
+Grid-5x5 & 1.25 & 4 & 37 & 8 & 60.9 & 60.9 & 100.00\% & yes \\
+Grid-5x5 & 1.25 & 6 & 37 & 8 & 71.8 & 71.8 & 100.00\% & yes \\
+Grid-5x5 & 1.25 & 8 & 37 & 8 & 74.7 & 74.7 & 100.00\% & yes \\
+Grid-5x5 & 1.50 & 2 & 37 & 24 & 67.9 & 67.9 & 100.00\% & yes \\
+Grid-5x5 & 1.50 & 4 & 37 & 24 & 115.8 & 115.8 & 100.00\% & yes \\
+Grid-5x5 & 1.50 & 6 & 37 & 24 & 145.2 & 145.2 & 100.00\% & yes \\
+Grid-5x5 & 1.50 & 8 & 37 & 24 & 167.8 & 167.8 & 100.00\% & yes \\
+Grid-5x5 & 2.00 & 2 & 37 & 36 & 134.5 & 134.5 & 100.00\% & yes \\
+Grid-5x5 & 2.00 & 4 & 37 & 36 & 203.2 & 203.2 & 100.00\% & yes \\
+Grid-5x5 & 2.00 & 6 & 37 & 36 & 262.8 & 262.8 & 100.00\% & yes \\
+Grid-5x5 & 2.00 & 8 & 37 & 36 & 305.8 & 305.8 & 100.00\% & yes \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}

@@ -51,7 +51,8 @@ from src.evaluator_srlg import (
     SRLGTopologyData,
     generate_synthetic_srlgs,
 )
-from src.utils import ensure_dir, get_logger
+from src.utils import ensure_dir, get_logger, stable_seed
+from experiments.cli_support import add_execution_arguments, select_topologies
 
 log = get_logger("evaluator_campaign")
 
@@ -255,7 +256,7 @@ def run_srlg_campaign(config: ExperimentConfig, srlgs: List, srlg_probs: List,
                     if baseline_name not in SRLG_BASELINE_SELECTORS:
                         continue
                     for rep in range(config.n_perturbations):
-                        pert_seed = config.seed + 10000 + rep * 100 + hash(topology_name) % 100
+                        pert_seed = config.seed + 10000 + rep * 100 + stable_seed(topology_name) % 100
                         result = run_single_experiment_srlg(
                             topology_name, budget, baseline_name, config,
                             replicate_idx=rep,
@@ -271,7 +272,7 @@ def run_srlg_campaign(config: ExperimentConfig, srlgs: List, srlg_probs: List,
                 for baseline_name in ["HLP_2020", "Max_Traffic", "C_TA_HLP"]:
                     if baseline_name not in SRLG_BASELINE_SELECTORS:
                         continue
-                    base_seed = config.seed + hash(topology_name) % 10000
+                    base_seed = config.seed + stable_seed(topology_name)
                     graph, base_traffic = load_topology_with_traffic(
                         topology_name, seed=base_seed, headroom_factor=hf
                     )
@@ -346,7 +347,7 @@ def run_srlg_campaign_per_topo(
                     if baseline_name not in SRLG_BASELINE_SELECTORS:
                         continue
                     for rep in range(config.n_perturbations):
-                        pert_seed = config.seed + 10000 + rep * 100 + hash(topology_name) % 100
+                        pert_seed = config.seed + 10000 + rep * 100 + stable_seed(topology_name) % 100
                         result = run_single_experiment_srlg(
                             topology_name, budget, baseline_name, config,
                             replicate_idx=rep,
@@ -365,7 +366,7 @@ def run_srlg_campaign_per_topo(
                 for baseline_name in ["HLP_2020", "Max_Traffic", "C_TA_HLP"]:
                     if baseline_name not in SRLG_BASELINE_SELECTORS:
                         continue
-                    base_seed = config.seed + hash(topology_name) % 10000
+                    base_seed = config.seed + stable_seed(topology_name)
                     graph, base_traffic = load_topology_with_traffic(
                         topology_name, seed=base_seed, headroom_factor=hf
                     )
@@ -421,14 +422,29 @@ def main():
     parser.add_argument("--n-perturbations", type=int, default=20)
     parser.add_argument("--perturbation-std", type=float, default=0.20)
     parser.add_argument("--headroom-factors", type=float, nargs="+", default=[1.1, 1.25, 1.5, 2.0])
-    parser.add_argument("--out-dir", type=str, default="results/evaluator")
+    parser.add_argument("--out-dir", "--out", dest="out_dir",
+                        type=str, default="results/evaluator")
     parser.add_argument("--run-validation", action="store_true", default=True)
     parser.add_argument("--skip-main", action="store_true", help="Skip main campaign, only generate tables")
     parser.add_argument("--failure-model", choices=["SLF", "SRLG", "IBF"], default="SLF",
                         help="Failure model to use")
     parser.add_argument("--srlg-file", type=str, default=None,
                         help="JSON file with SRLG definitions (list of edge sets)")
+    add_execution_arguments(parser)
     args = parser.parse_args()
+    if args.mode == "smoke":
+        if args.cell_selector is None and args.shard is None:
+            args.topologies = ["abilene"]
+        args.budgets = [2]
+        args.trials = 2
+        args.replicates = 1
+        args.estimands = ["unconditional"]
+        args.n_perturbations = 1
+        args.headroom_factors = [1.5]
+        args.failure_model = "SLF"
+    args.topologies = select_topologies(
+        args.topologies, selector=args.cell_selector, shard=args.shard
+    )
     
     config = ExperimentConfig(
         topology_names=args.topologies,
@@ -489,7 +505,7 @@ def main():
                 all_srlgs = {}
                 all_srlg_probs = {}
                 for topo_name in config.topology_names:
-                    base_seed = config.seed + hash(topo_name) % 10000
+                    base_seed = config.seed + stable_seed(topo_name)
                     graph, _ = load_topology_with_traffic(topo_name, seed=base_seed)
                     srlgs_topo, probs_topo = generate_synthetic_srlgs(
                         graph, seed=config.seed
@@ -528,9 +544,12 @@ def main():
     log.info("Generating tables...")
     
     generate_statistical_table(raw_results, os.path.join(args.out_dir, "statistical_table.tex"))
-    generate_baseline_comparison_table(raw_results, os.path.join(args.out_dir, "baseline_comparison.csv"))
     
-    if config.traffic_uncertainty:
+    # Skip baseline comparison table in smoke mode (needs both SLF and SRLG)
+    if not (args.mode == "smoke" and args.failure_model == "SLF"):
+        generate_baseline_comparison_table(raw_results, os.path.join(args.out_dir, "baseline_comparison.csv"))
+    
+    if config.traffic_uncertainty and not (args.mode == "smoke" and args.failure_model == "SLF"):
         generate_traffic_uncertainty_stats(raw_results, os.path.join(args.out_dir, "traffic_uncertainty_stats.csv"))
     
     if config.headroom_factors:
@@ -552,8 +571,17 @@ def main():
             if len(subset) == 0:
                 continue
             
-            for model in subset.get('failure_model', pd.Series(['SLF'])).unique():
-                model_subset = subset[subset.get('failure_model', 'SLF') == model]
+            # Handle missing failure_model column (smoke mode only runs SLF)
+            if 'failure_model' in subset.columns:
+                models = subset['failure_model'].unique()
+            else:
+                models = ['SLF']
+            
+            for model in models:
+                if 'failure_model' in subset.columns:
+                    model_subset = subset[subset['failure_model'] == model]
+                else:
+                    model_subset = subset
                 row_hlp = model_subset[model_subset['baseline'] == 'HLP_2020']
                 row_cta = model_subset[model_subset['baseline'] == 'C_TA_HLP']
                 

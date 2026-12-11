@@ -1,0 +1,2 @@
+topology,headroom_factor,budget,num_nodes,num_edges,num_candidates,num_feasible_candidates,greedy_objective,mip_objective,opt_ratio_pct,same_set,mip_gap,mip_status,greedy_traffic_availability,mip_traffic_availability,greedy_peak_mlu,mip_peak_mlu
+ring20,1.5,2,20,20,14,8,33.100422321311555,33.100422321311555,100.0,1,0.0,0,0.9615964912280707,0.9615964912280707,0.6733333333333333,0.6733333333333333

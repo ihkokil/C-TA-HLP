@@ -1,0 +1,23 @@
+{
+  "results_dir": "results\\canonical",
+  "raw_results_sha": null,
+  "failure_model": "SRLG",
+  "main_headroom": 1.5,
+  "dataset": "sndlib",
+  "seed": 42,
+  "tables": [
+    "baseline_results_slf_table.tex",
+    "baseline_results_table.tex",
+    "claim_values.json",
+    "congestion_results_table.tex",
+    "coupling_stress_table.tex",
+    "headroom_results_table.tex",
+    "key_link_table.tex",
+    "provenance.json",
+    "set_overlap_table.tex",
+    "statistical_results_table.tex",
+    "topology_table.tex",
+    "traffic_uncertainty_table.tex"
+  ],
+  "raw_results_sha256": "043e59be421511123279e559783a7ae66971869f4b5caad7962813077e4575e3"
+}

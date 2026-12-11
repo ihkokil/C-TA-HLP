@@ -40,6 +40,7 @@ from src.tbfh import compute_tbfh
 from src.dmpa_e import compute_dmpa_e
 from src.simulator import simulate_failures
 from src.utils import ensure_dir, get_logger
+from experiments.cli_support import add_execution_arguments, select_topologies
 
 log = get_logger("table3")
 
@@ -180,7 +181,16 @@ def cli() -> None:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", type=str, default=os.path.join(ROOT, "results"))
     ap.add_argument("--only", choices=["table3", "table4", "both"], default="both")
+    add_execution_arguments(ap)
     args = ap.parse_args()
+    if args.mode == "smoke":
+        if args.cell_selector is None and args.shard is None:
+            args.topologies = ["Abilene"]
+        args.repeat = 1
+        args.trials = 2
+    args.topologies = select_topologies(
+        args.topologies, selector=args.cell_selector, shard=args.shard
+    )
 
     if args.only in ("table3", "both"):
         run_table3(args.topologies, args.repeat, args.out)

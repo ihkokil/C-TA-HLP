@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\caption{Candidate pool, loop-free-alternate coverage and selection overlap under the SRLG failure model. ``LFA per-prefix'' and ``LFA per-link'' are the two coverage notions of RFC 6571 \S4.1, evaluated on the benchmark graphs; the overlap columns give the number of protected links chosen by \emph{both} HLP (2020) and C-TA-HLP, out of the budget $B$, averaged over the canonical base seeds.}
+\label{tab:k_table}
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{Topology} & \textbf{$|K|$} & \textbf{$|K_{\mathrm{cand}}|$} & \textbf{LFA prefix} & \textbf{LFA link} &\textbf{$B=2$} & \textbf{$B=4$} & \textbf{$B=6$} & \textbf{$B=8$} \\
+\midrule
+Abilene & 11 & 10 & 64.4\% & 31.1\% &1/2 & 2/4 & 2/6 & 2/8 \\
+G{\'E}ANT & 17 & 17 & 85.1\% & 60.0\% &0/2 & 2/4 & 3/6 & 5/8 \\
+Germany50 & 53 & 52 & 79.3\% & 59.3\% &0/2 & 0/4 & 0/6 & 1/8 \\
+Nobel-EU & 33 & 32 & 77.0\% & 54.1\% &0/2 & 0/4 & 1/6 & 2/8 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

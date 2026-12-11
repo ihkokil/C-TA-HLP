@@ -1,6 +1,7 @@
 """Logging and small helpers shared across the codebase."""
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import random
@@ -34,6 +35,25 @@ def set_seed(seed: int = 42) -> None:
     random.seed(seed)
     np.random.seed(seed)
     # NetworkX uses Python's random by default in our generator paths.
+
+
+def stable_seed(*parts: object, modulus: int = 10_000) -> int:
+    """Return a reproducible integer seed derived from ``parts``.
+
+    Python's built-in :func:`hash` is salted per process (``PYTHONHASHSEED``
+    is random by default), so using it to derive experiment seeds makes every
+    run of a campaign produce different numbers.  This helper uses BLAKE2b
+    instead, which is stable across processes, platforms and Python
+    versions.
+
+    >>> stable_seed("germany50") == stable_seed("germany50")
+    True
+    >>> stable_seed("germany50") == stable_seed("geant")
+    False
+    """
+    payload = "\x1f".join(str(p) for p in parts).encode("utf-8")
+    digest = hashlib.blake2b(payload, digest_size=8).digest()
+    return int.from_bytes(digest, "big") % modulus
 
 
 def ensure_dir(path: str) -> str:

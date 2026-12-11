@@ -1,0 +1,564 @@
+[
+  {
+    "name": "unc_n_replicates",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"failure_model": "SRLG"}], "column": "n_replicates", "agg": "max"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "unc_family_size",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"failure_model": "SRLG"}], "column": "family_size", "agg": "max"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "unc_nobel_b2_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 2}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_nobel_b2_d",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 2}], "column": "cohens_d"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "unc_nobel_b2_p",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 2}], "column": "p_value_bonferroni"},
+    "format": "pvalue"
+  },
+  {
+    "name": "unc_nobel_b2_rel",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 2}], "column": "relative_unavailability_reduction_pct"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "unc_nobel_b4_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 4}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_nobel_b4_d",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 4}], "column": "cohens_d"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "unc_nobel_b6_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 6}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_nobel_b6_d",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 6}], "column": "cohens_d"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "unc_nobel_b8_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 8}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_nobel_b8_d",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 8}], "column": "cohens_d"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "unc_nobel_b8_p",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 8}], "column": "p_value_bonferroni"},
+    "format": "pvalue"
+  },
+  {
+    "name": "unc_nobel_b8_rel",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 8}], "column": "relative_unavailability_reduction_pct"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "unc_g50_b2_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "germany50", "failure_model": "SRLG", "budget": 2}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_g50_b4_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "germany50", "failure_model": "SRLG", "budget": 4}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_g50_b6_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "germany50", "failure_model": "SRLG", "budget": 6}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_g50_b8_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "germany50", "failure_model": "SRLG", "budget": 8}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_g50_b8_d",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "germany50", "failure_model": "SRLG", "budget": 8}], "column": "cohens_d"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "unc_g50_b8_p",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "germany50", "failure_model": "SRLG", "budget": 8}], "column": "p_value_bonferroni"},
+    "format": "pvalue"
+  },
+  {
+    "name": "unc_g50_b8_rel",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "germany50", "failure_model": "SRLG", "budget": 8}], "column": "relative_unavailability_reduction_pct"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "unc_abilene_b2_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "abilene", "failure_model": "SRLG", "budget": 2}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_abilene_b4_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "abilene", "failure_model": "SRLG", "budget": 4}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_abilene_b4_d",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "abilene", "failure_model": "SRLG", "budget": 4}], "column": "cohens_d"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "unc_abilene_b8_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "abilene", "failure_model": "SRLG", "budget": 8}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_geant_b2_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "geant", "failure_model": "SRLG", "budget": 2}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_geant_b4_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "geant", "failure_model": "SRLG", "budget": 4}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_geant_b8_delta_pp",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "geant", "failure_model": "SRLG", "budget": 8}], "column": "mean_delta"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "unc_geant_b8_d",
+    "csv": "traffic_uncertainty_stats.csv",
+    "query": {"where": [{"topology": "geant", "failure_model": "SRLG", "budget": 8}], "column": "cohens_d"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "can_nobel_b2_delta_pp",
+    "csv": "statistical_comparisons.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 2}], "column": "delta_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "can_nobel_b2_min_pp",
+    "csv": "statistical_comparisons.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 2}], "column": "min_delta_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "can_nobel_b8_delta_pp",
+    "csv": "statistical_comparisons.csv",
+    "query": {"where": [{"topology": "nobel-eu", "failure_model": "SRLG", "budget": 8}], "column": "delta_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "can_g50_b8_delta_pp",
+    "csv": "statistical_comparisons.csv",
+    "query": {"where": [{"topology": "germany50", "failure_model": "SRLG", "budget": 8}], "column": "delta_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "can_abilene_b4_delta_pp",
+    "csv": "statistical_comparisons.csv",
+    "query": {"where": [{"topology": "abilene", "failure_model": "SRLG", "budget": 4}], "column": "delta_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "can_geant_b8_delta_pp",
+    "csv": "statistical_comparisons.csv",
+    "query": {"where": [{"topology": "geant", "failure_model": "SRLG", "budget": 8}], "column": "delta_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:+.4f}"
+  },
+  {
+    "name": "main_opt_ratio_max",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "baseline": "C_TA_HLP"}], "column": "opt_ratio_pct", "agg": "max"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "main_opt_ratio_cells",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "baseline": "C_TA_HLP"}], "column": "opt_ratio_pct", "agg": "count_nonnull"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "main_opt_ratio_below_max",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "baseline": "C_TA_HLP"}], "column": "opt_ratio_pct", "agg": "count_lt", "threshold": 99.999},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "main_opt_ratio_same_set",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "baseline": "C_TA_HLP", "opt_ratio_same_set": 1}], "column": "opt_ratio_pct", "agg": "count_nonnull"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "mip_time_max_s",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "baseline": "Optimal_ILP"}], "column": "mip_solve_time_s", "agg": "max"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "g50_hlp_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "failure_model": "SRLG", "topology": "germany50", "budget": 8, "baseline": "HLP_2020"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "g50_cta_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "failure_model": "SRLG", "topology": "germany50", "budget": 8, "baseline": "C_TA_HLP"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "nobel_hlp_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "failure_model": "SRLG", "topology": "nobel-eu", "budget": 8, "baseline": "HLP_2020"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "nobel_cta_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "failure_model": "SRLG", "topology": "nobel-eu", "budget": 8, "baseline": "C_TA_HLP"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "abilene_hlp_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "failure_model": "SRLG", "topology": "abilene", "budget": 8, "baseline": "HLP_2020"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "abilene_cta_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "failure_model": "SRLG", "topology": "abilene", "budget": 8, "baseline": "C_TA_HLP"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "geant_hlp_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "failure_model": "SRLG", "topology": "geant", "budget": 8, "baseline": "HLP_2020"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "geant_cta_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "failure_model": "SRLG", "topology": "geant", "budget": 8, "baseline": "C_TA_HLP"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "geant_lfc_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "failure_model": "SRLG", "topology": "geant", "budget": 8, "baseline": "LFC_Only"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "stress_opt_ratio_min",
+    "csv": "coupling_stress_test.csv",
+    "query": {"column": "opt_ratio_pct", "agg": "min"},
+    "format": "{:.2f}"
+  },
+  {
+    "name": "stress_cells",
+    "csv": "coupling_stress_test.csv",
+    "query": {"column": "opt_ratio_pct", "agg": "count_nonnull"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "stress_suboptimal_cells",
+    "csv": "coupling_stress_test.csv",
+    "query": {"column": "opt_ratio_pct", "agg": "count_lt", "threshold": 99.999},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "mech_cells",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"column": "num_candidates", "agg": "count"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "mech_cells_with_rejection",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"column": "num_rejected_by_capacity", "agg": "count_gt", "threshold": 0},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "mech_fraction_cells_rejected",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"column": "num_rejected_by_capacity", "agg": "fraction_gt", "threshold": 0},
+    "scale": 100.0,
+    "format": "{:.1f}"
+  },
+  {
+    "name": "mech_fraction_candidates_rejected",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"column": "fraction_candidates_rejected"},
+    "scale": 100.0,
+    "format": "{:.1f}"
+  },
+  {
+    "name": "mech_phi_min",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"column": "phi_min_all_candidates", "agg": "min"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "mech_mean_pool",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"column": "num_candidates", "agg": "mean"},
+    "format": "{:.1f}"
+  },
+  {
+    "name": "mech_mean_feasible_pool",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"column": "num_feasible_candidates", "agg": "mean"},
+    "format": "{:.1f}"
+  },
+  {
+    "name": "mech_srlg_cells",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"where": [{"failure_model": "SRLG"}], "column": "num_candidates", "agg": "count"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "mech_srlg_cells_with_rejection",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"where": [{"failure_model": "SRLG"}], "column": "num_rejected_by_capacity", "agg": "count_gt", "threshold": 0},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "mech_srlg_fraction_cells_rejected",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"where": [{"failure_model": "SRLG"}], "column": "num_rejected_by_capacity", "agg": "fraction_gt", "threshold": 0},
+    "scale": 100.0,
+    "format": "{:.1f}"
+  },
+  {
+    "name": "mech_srlg_fraction_candidates_rejected",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"where": [{"failure_model": "SRLG"}], "column": "fraction_candidates_rejected"},
+    "scale": 100.0,
+    "format": "{:.1f}"
+  },
+  {
+    "name": "mech_srlg_phi_min",
+    "csv": "mechanism_diagnostics.csv",
+    "query": {"where": [{"failure_model": "SRLG"}], "column": "phi_min_all_candidates", "agg": "min"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "topo_lfc_link_min",
+    "csv": "topology_facts.csv",
+    "query": {"column": "lfc_per_link_coverage", "agg": "min"},
+    "scale": 100.0,
+    "format": "{:.1f}"
+  },
+  {
+    "name": "topo_lfc_link_max",
+    "csv": "topology_facts.csv",
+    "query": {"column": "lfc_per_link_coverage", "agg": "max"},
+    "scale": 100.0,
+    "format": "{:.1f}"
+  },
+  {
+    "name": "topo_lfc_prefix_min",
+    "csv": "topology_facts.csv",
+    "query": {"column": "lfc_per_prefix_coverage", "agg": "min"},
+    "scale": 100.0,
+    "format": "{:.1f}"
+  },
+  {
+    "name": "topo_lfc_prefix_max",
+    "csv": "topology_facts.csv",
+    "query": {"column": "lfc_per_prefix_coverage", "agg": "max"},
+    "scale": 100.0,
+    "format": "{:.1f}"
+  },
+  {
+    "name": "topo_skew_abilene",
+    "csv": "topology_facts.csv",
+    "query": {"where": [{"topology": "abilene"}], "column": "demand_skew"},
+    "format": "{:,.0f}"
+  },
+  {
+    "name": "topo_skew_geant",
+    "csv": "topology_facts.csv",
+    "query": {"where": [{"topology": "geant"}], "column": "demand_skew"},
+    "format": "{:,.0f}"
+  },
+  {
+    "name": "topo_key_links_max",
+    "csv": "topology_facts.csv",
+    "query": {"column": "num_key_links", "agg": "max"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "topo_candidate_links_min",
+    "csv": "topology_facts.csv",
+    "query": {"column": "num_candidate_links", "agg": "min"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "topo_candidate_links_max",
+    "csv": "topology_facts.csv",
+    "query": {"column": "num_candidate_links", "agg": "max"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "raw_rows",
+    "csv": "raw_results.csv",
+    "query": {"column": "campaign", "agg": "count"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "srlg_scenarios_min",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "failure_model": "SRLG"}], "column": "num_scenarios", "agg": "min"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "srlg_scenarios_max",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "main", "failure_model": "SRLG"}], "column": "num_scenarios", "agg": "max"},
+    "format": "{:.0f}"
+  },
+  {
+    "name": "hr_nobel_b8_a110_hlp",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "nobel-eu", "budget": 8, "headroom_factor": 1.1, "baseline": "HLP_2020"}], "column": "unconditional_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:.4f}"
+  },
+  {
+    "name": "hr_nobel_b8_a110_cta",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "nobel-eu", "budget": 8, "headroom_factor": 1.1, "baseline": "C_TA_HLP"}], "column": "unconditional_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:.4f}"
+  },
+  {
+    "name": "hr_nobel_b8_a110_hlp_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "nobel-eu", "budget": 8, "headroom_factor": 1.1, "baseline": "HLP_2020"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "hr_nobel_b8_a110_cta_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "nobel-eu", "budget": 8, "headroom_factor": 1.1, "baseline": "C_TA_HLP"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "hr_g50_b8_a110_hlp",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "germany50", "budget": 8, "headroom_factor": 1.1, "baseline": "HLP_2020"}], "column": "unconditional_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:.4f}"
+  },
+  {
+    "name": "hr_g50_b8_a110_cta",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "germany50", "budget": 8, "headroom_factor": 1.1, "baseline": "C_TA_HLP"}], "column": "unconditional_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:.4f}"
+  },
+  {
+    "name": "hr_g50_b8_a110_hlp_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "germany50", "budget": 8, "headroom_factor": 1.1, "baseline": "HLP_2020"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "hr_g50_b8_a110_cta_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "germany50", "budget": 8, "headroom_factor": 1.1, "baseline": "C_TA_HLP"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "hr_abilene_b8_a110_hlp",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "abilene", "budget": 8, "headroom_factor": 1.1, "baseline": "HLP_2020"}], "column": "unconditional_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:.4f}"
+  },
+  {
+    "name": "hr_abilene_b8_a110_cta",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "abilene", "budget": 8, "headroom_factor": 1.1, "baseline": "C_TA_HLP"}], "column": "unconditional_traffic_availability"},
+    "scale": 100.0,
+    "format": "{:.4f}"
+  },
+  {
+    "name": "hr_abilene_b8_a110_hlp_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "abilene", "budget": 8, "headroom_factor": 1.1, "baseline": "HLP_2020"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  },
+  {
+    "name": "hr_abilene_b8_a110_cta_mlu",
+    "csv": "raw_results.csv",
+    "query": {"where": [{"campaign": "headroom", "failure_model": "SRLG", "topology": "abilene", "budget": 8, "headroom_factor": 1.1, "baseline": "C_TA_HLP"}], "column": "unconditional_peak_mlu"},
+    "format": "{:.3f}"
+  }
+]

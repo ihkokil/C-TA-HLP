@@ -1,0 +1,11 @@
+{
+  "rows": 160,
+  "cells_with_rejected_candidate": 156,
+  "fraction_cells_with_rejected_candidate": 0.975,
+  "cells_with_joint_coupling": 156,
+  "fraction_cells_with_joint_coupling": 0.975,
+  "phi_min_all_candidates": 0.4693352526482855,
+  "mean_candidate_pool": 24.4,
+  "mean_feasible_pool": 15.975,
+  "fraction_candidates_rejected": 0.3452868852459017
+}

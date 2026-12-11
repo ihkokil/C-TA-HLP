@@ -1,0 +1,28 @@
+# Normalise line endings: text files are stored with LF in the repository and
+# checked out with LF everywhere (audit finding R0.7).
+* text=auto eol=lf
+
+*.py text eol=lf
+*.tex text eol=lf
+*.bib text eol=lf
+*.md text eol=lf
+*.csv text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.cls text eol=lf
+*.bst text eol=lf
+*.sh text eol=lf
+
+# Binary assets -- never line-ending translated.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.docx binary
+*.zip binary
+
+# Exclude purely local artefacts from `git archive` exports.
+graphify-out/ -export-ignore
+docx/ -export-ignore

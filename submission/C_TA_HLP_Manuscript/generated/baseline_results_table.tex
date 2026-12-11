@@ -1,0 +1,32 @@
+\begin{table*}[t]
+\centering
+\caption{Multi-baseline comparison under the SRLG failure model. Each cell is the mean over the canonical base seeds of the demand-weighted fraction of traffic delivered ($T_A$). The last two columns give the optimality ratio of the C-TA-HLP greedy over the exact 0-1 MIP and the average number of protected key links that HLP (2020) and C-TA-HLP actually install. The optimality ratio is $100\,W(\mathrm{greedy})/W(\mathrm{MIP})$ over a common objective and a common per-scenario feasible region, so it is bounded above by $100\%$; a value of $100\%$ means the greedy found an optimal set. ``n/a'' marks cells with no feasible candidate. The evaluation is exact -- every failure scenario is enumerated -- so the spread over seeds comes only from the per-link failure-probability draw.}
+\label{tab:baseline_comparison}
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}llcccccccrr@{}}
+\toprule
+\textbf{Topology} & \textbf{B} &
+\shortstack{\textbf{LFC Only}\\\textbf{$T_A$}} & \shortstack{\textbf{Random}\\\textbf{$T_A$}} & \shortstack{\textbf{HLP (2020)}\\\textbf{$T_A$}} & \shortstack{\textbf{Max-Traffic}\\\textbf{$T_A$}} & \shortstack{\textbf{Max-Traff. Cap}\\\textbf{$T_A$}} & \shortstack{\textbf{C-TA-HLP (Ours)}\\\textbf{$T_A$}} & \shortstack{\textbf{Optimal-ILP}\\\textbf{$T_A$}} & \textbf{Opt. Ratio} & \shortstack{\textbf{\# prot.}\\\textbf{(HLP/ours)}} \\
+\midrule
+Abilene & 2 & 94.30\% & 94.44\% & 94.44\% & 94.58\% & 94.40\% & 94.40\% & 94.40\% & 100.00\% & 2.0/2.0 \\
+Abilene & 4 & 94.30\% & 94.61\% & 94.61\% & 94.61\% & 94.40\% & 94.40\% & 94.40\% & 100.00\% & 2.8/2.0 \\
+Abilene & 6 & 94.30\% & 94.61\% & 94.61\% & 94.61\% & 94.40\% & 94.40\% & 94.40\% & 100.00\% & 2.8/2.0 \\
+Abilene & 8 & 94.30\% & 94.61\% & 94.61\% & 94.61\% & 94.40\% & 94.40\% & 94.40\% & 100.00\% & 2.8/2.0 \\
+G{\'E}ANT & 2 & 99.01\% & 99.04\% & 99.05\% & 99.05\% & 99.05\% & 99.05\% & 99.05\% & 100.00\% & 2.0/2.0 \\
+G{\'E}ANT & 4 & 99.01\% & 99.05\% & 99.09\% & 99.09\% & 99.07\% & 99.07\% & 99.07\% & 100.00\% & 4.0/4.0 \\
+G{\'E}ANT & 6 & 99.01\% & 99.06\% & 99.10\% & 99.11\% & 99.08\% & 99.08\% & 99.08\% & 100.00\% & 6.0/5.8 \\
+G{\'E}ANT & 8 & 99.01\% & 99.09\% & 99.12\% & 99.12\% & 99.08\% & 99.08\% & 99.08\% & 100.00\% & 8.0/6.6 \\
+Germany50 & 2 & 99.47\% & 99.49\% & 99.50\% & 99.49\% & 99.49\% & 99.49\% & 99.49\% & 100.00\% & 2.0/2.0 \\
+Germany50 & 4 & 99.47\% & 99.49\% & 99.52\% & 99.52\% & 99.51\% & 99.51\% & 99.51\% & 100.00\% & 4.0/4.0 \\
+Germany50 & 6 & 99.47\% & 99.49\% & 99.54\% & 99.53\% & 99.51\% & 99.51\% & 99.51\% & 100.00\% & 6.0/6.0 \\
+Germany50 & 8 & 99.47\% & 99.51\% & 99.55\% & 99.55\% & 99.52\% & 99.52\% & 99.52\% & 100.00\% & 8.0/8.0 \\
+Nobel-EU & 2 & 98.81\% & 98.83\% & 98.87\% & 98.87\% & 98.89\% & 98.89\% & 98.89\% & 100.00\% & 2.0/2.0 \\
+Nobel-EU & 4 & 98.81\% & 98.88\% & 98.91\% & 98.90\% & 98.92\% & 98.93\% & 98.93\% & 100.00\% & 4.0/4.0 \\
+Nobel-EU & 6 & 98.81\% & 98.89\% & 98.94\% & 98.95\% & 98.95\% & 98.95\% & 98.95\% & 100.00\% & 6.0/6.0 \\
+Nobel-EU & 8 & 98.81\% & 98.93\% & 98.98\% & 99.00\% & 98.97\% & 98.97\% & 98.97\% & 100.00\% & 8.0/8.0 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}

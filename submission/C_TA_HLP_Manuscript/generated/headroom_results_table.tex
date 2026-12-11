@@ -1,0 +1,32 @@
+\begin{table*}[t]
+\centering
+\caption{Capacity-headroom sensitivity under the SRLG failure model. Capacity is provisioned as $C_e=\alpha\max(L_0(e),\bar{L})$, where $L_0$ is the failure-free link load and $\bar{L}$ the mean failure-free link load, so $\alpha$ is a scale-free headroom factor. Each cell is the mean over the canonical base seeds of the demand-weighted fraction of traffic delivered ($T_A$) and the mean peak link utilisation (MLU) for a fixed budget $B$. $\alpha=1$ leaves no headroom at all and is therefore infeasible for any rerouting, which is why the sweep starts at $\alpha=1.1$.}
+\label{tab:headroom_sensitivity}
+\footnotesize
+\setlength{\tabcolsep}{3.4pt}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+\textbf{Topology} & \textbf{B} &
+\shortstack{\textbf{HLP 2020}\\\textbf{$T_A$}} & \shortstack{\textbf{Max Traffic}\\\textbf{$T_A$}} & \shortstack{\textbf{Max Traffic Cap}\\\textbf{$T_A$}} & \shortstack{\textbf{C TA HLP}\\\textbf{$T_A$}} \\
+\midrule
+Abilene & 2 & 94.48\% & 0.719 & 94.68\% & 1.181 & 94.55\% & 0.799 & 94.55\% & 0.799 \\
+Abilene & 4 & 94.72\% & 1.181 & 94.72\% & 1.181 & 94.56\% & 0.799 & 94.56\% & 0.799 \\
+Abilene & 6 & 94.72\% & 1.181 & 94.72\% & 1.181 & 94.56\% & 0.799 & 94.56\% & 0.799 \\
+Abilene & 8 & 94.72\% & 1.181 & 94.72\% & 1.181 & 94.56\% & 0.799 & 94.56\% & 0.799 \\
+G{\'E}ANT & 2 & 98.83\% & 2.186 & 98.79\% & 2.186 & 98.83\% & 2.186 & 98.83\% & 2.186 \\
+G{\'E}ANT & 4 & 98.86\% & 2.186 & 98.84\% & 2.186 & 98.84\% & 2.186 & 98.84\% & 2.186 \\
+G{\'E}ANT & 6 & 98.85\% & 2.186 & 98.86\% & 2.186 & 98.84\% & 2.186 & 98.84\% & 2.186 \\
+G{\'E}ANT & 8 & 98.86\% & 2.186 & 98.86\% & 2.186 & 98.84\% & 2.186 & 98.84\% & 2.186 \\
+Germany50 & 2 & 99.43\% & 1.864 & 99.42\% & 1.864 & 99.43\% & 1.413 & 99.43\% & 1.413 \\
+Germany50 & 4 & 99.44\% & 1.864 & 99.45\% & 1.864 & 99.44\% & 1.413 & 99.44\% & 1.413 \\
+Germany50 & 6 & 99.46\% & 1.864 & 99.46\% & 1.864 & 99.45\% & 1.413 & 99.45\% & 1.413 \\
+Germany50 & 8 & 99.47\% & 1.864 & 99.47\% & 1.967 & 99.46\% & 1.413 & 99.46\% & 1.413 \\
+Nobel-EU & 2 & 98.88\% & 1.905 & 98.88\% & 1.905 & 98.93\% & 1.134 & 98.93\% & 1.134 \\
+Nobel-EU & 4 & 98.91\% & 2.022 & 98.90\% & 1.905 & 98.97\% & 1.142 & 98.97\% & 1.142 \\
+Nobel-EU & 6 & 98.93\% & 2.022 & 98.93\% & 1.905 & 98.99\% & 1.154 & 98.99\% & 1.154 \\
+Nobel-EU & 8 & 98.94\% & 2.027 & 98.97\% & 2.022 & 99.01\% & 1.154 & 99.01\% & 1.154 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table*}
