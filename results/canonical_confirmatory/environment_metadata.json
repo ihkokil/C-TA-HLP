@@ -1,0 +1,52 @@
+{
+  "command_line": "C:\\Users\\ihkok\\GitHub\\papers\\hybrid-link-protection\\experiments\\run_canonical_campaign.py --seed-set confirmatory-v1 --out-dir results/canonical_confirmatory --mode smoke",
+  "argv": [
+    "C:\\Users\\ihkok\\GitHub\\papers\\hybrid-link-protection\\experiments\\run_canonical_campaign.py",
+    "--seed-set",
+    "confirmatory-v1",
+    "--out-dir",
+    "results/canonical_confirmatory",
+    "--mode",
+    "smoke"
+  ],
+  "python_version": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 94 Stepping 3, GenuineIntel",
+  "numpy_version": "2.5.3",
+  "pandas_version": "3.0.6",
+  "scipy_version": "1.18.1",
+  "git_commit": "abf446173dbb56ddebf2a944f6ab7818171b4bb3",
+  "elapsed_seconds": 1.6661677360534668,
+  "seeds": {
+    "seed": 42,
+    "crn_seed": 12345,
+    "n_perturbations": 1,
+    "perturbation_std": 0.2,
+    "canonical_perturbation_seed_sentinel": -1
+  },
+  "configuration": {
+    "topologies": [
+      "abilene"
+    ],
+    "budgets": [
+      2
+    ],
+    "baselines": [
+      "LFC_Only",
+      "C_TA_HLP",
+      "Optimal_ILP"
+    ],
+    "failure_models": [
+      "SLF"
+    ],
+    "headroom_factors": [
+      1.5
+    ],
+    "dataset": "sndlib",
+    "estimands": [
+      "unconditional"
+    ],
+    "seed_set_id": "confirmatory-v1"
+  }
+}

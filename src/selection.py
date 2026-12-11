@@ -413,22 +413,27 @@ def greedy_select(
     traffic: Dict[Flow, float],
     scenario_baselines: Optional[Dict[int, Dict[Edge, float]]] = None,
     capacity_slack: float = 0.0,
+    fill_budget: bool = False,
 ) -> GreedyResult:
     """Capacity-aware greedy selection of protected key links.
 
-    The greedy repeatedly commits to the key link with the largest
-    expected rescued traffic ``w_e``.  It first prefers links that satisfy
-    per-scenario capacity constraints; if no feasible links remain but
-    budget is not filled, it continues selecting from the remaining links
-    (which may cause capacity overload).  The simulator handles overload
-    by proportional traffic dropping, so overload is not fatal.
+    The greedy repeatedly commits to the feasible key link with the largest
+    expected rescued traffic ``w_e``.  *Feasible* means that adding the
+    key link keeps **every** per-scenario capacity constraint satisfied --
+    the same constraints the MIP enforces.
+
+    If ``fill_budget`` is True, the greedy will continue selecting from
+    infeasible candidates (which may cause capacity overload) to fill the
+    budget. The simulator handles overload by proportional traffic dropping.
 
     Ties are broken deterministically by key-link identifier, so the result
     is reproducible byte-for-byte across runs and platforms.
     """
-    # Include ALL candidates with positive weight, not just feasible ones
-    # (feasibility is checked dynamically during selection)
-    usable = [c for c in candidates if c.weight > 0.0]
+    # By default, only consider feasible candidates; with fill_budget, consider all
+    if fill_budget:
+        usable = [c for c in candidates if c.weight > 0.0]
+    else:
+        usable = [c for c in candidates if c.feasible and c.weight > 0.0]
     usable.sort(key=lambda c: c.key_link)
     if budget <= 0 or not usable:
         return GreedyResult(selected=set(), objective=0.0)
@@ -461,8 +466,8 @@ def greedy_select(
                     for variant in candidate.variants
                 )
         
-        # Second pass: if no feasible candidate, allow infeasible ones
-        if best is None:
+        # Second pass: if no feasible candidate and fill_budget, allow infeasible
+        if best is None and fill_budget:
             for candidate in remaining:
                 weight = candidate.weight
                 if weight > best_weight + 1e-15:

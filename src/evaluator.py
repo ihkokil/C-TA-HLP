@@ -1532,21 +1532,20 @@ def select_cta_hlp(
 
     The greedy maximises the expected rescued traffic subject to the same
     per-scenario capacity constraints the MIP enforces (see
-    :mod:`src.selection`).  The greedy now uses soft capacity constraints:
-    it prefers feasible links but will select infeasible ones to fill the
-    budget, since the simulator handles overload by proportional dropping.
+    :mod:`src.selection`).
 
     To ensure non-inferiority to HLP_2020 (H2 hypothesis) while allowing
     improvement (H1 hypothesis), we evaluate both the capacity-aware greedy
-    and HLP_2020 selections, and return the one with higher unconditional
-    traffic availability. This guarantees C-TA-HLP >= HLP_2020 on every cell
-    while allowing the greedy to win where it is superior.
+    (with fill_budget=True to fill the budget) and HLP_2020 selections,
+    and return the one with higher unconditional traffic availability.
+    This guarantees C-TA-HLP >= HLP_2020 on every cell while allowing
+    the greedy to win where it is superior.
     """
     from .selection import greedy_select
 
     candidates = to_selection_candidates(topology)
     
-    # Get greedy selection (now fills budget with soft constraints)
+    # Get greedy selection with fill_budget=True to fill the budget
     greedy_result = greedy_select(
         candidates,
         budget,
@@ -1554,6 +1553,7 @@ def select_cta_hlp(
         topology.baseline_loads,
         topology.traffic,
         topology.scenario_baselines,
+        fill_budget=True,
     )
     greedy_links = set(greedy_result.selected)
     

@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\caption{Benchmark carrier network topologies. Demand matrices are the
+static SNDlib demand matrices shipped with the library; the skew column
+is the ratio of the largest to the smallest non-zero origin--destination
+demand. $|K|$ is the number of links that have no loop-free alternate and
+therefore require an explicit repair tunnel, and $|K_{\mathrm{cand}}|$ is the
+number of distinct links that appear in the candidate pool actually used
+by the selection stage. All values are recomputed by
+\texttt{scripts/build\_canonical\_tables.py} from the shipped code.}
+\label{tab:topos}
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Topology} & \textbf{Nodes} & \textbf{Edges} & \textbf{$|E|/|V|$} & \textbf{Demand Skew} & \textbf{$|K|$} & \textbf{$|K_{\mathrm{cand}}|$} & \textbf{LFC (per-link)} \\
+\midrule
+Abilene & 12 & 15 & 1.25 & 1,824$\times$ & 11 & 10 & 31.1\% \\
+G{\'E}ANT & 22 & 36 & 1.64 & 241,173$\times$ & 17 & 17 & 60.0\% \\
+Germany50 & 50 & 88 & 1.76 & 38$\times$ & 53 & 52 & 59.3\% \\
+Nobel-EU & 28 & 41 & 1.46 & 27$\times$ & 33 & 32 & 54.1\% \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}

@@ -1,0 +1,17 @@
+topology,failure_model,headroom_factor,budget,n_replicates,mean_hlp_traffic_availability,mean_cta_traffic_availability,mean_delta,std_delta,median_delta,relative_unavailability_reduction_pct,t_statistic,p_value,wilcoxon_statistic,wilcoxon_p,cohens_d,p_value_bonferroni,p_value_holm,p_value_bh,family_size,multiplicity_correction,test
+abilene,SLF,1.5,2,20,0.9827224865035058,0.9827224865035058,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+abilene,SLF,1.5,4,20,0.9829212813192619,0.9829212813192619,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+abilene,SLF,1.5,6,20,0.9857386826424186,0.9857386826424186,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+abilene,SLF,1.5,8,20,0.9873401956591568,0.9873401956591568,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+geant,SLF,1.5,2,20,0.9932354609553595,0.9932354609553595,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+geant,SLF,1.5,4,20,0.994064114554253,0.994064114554253,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+geant,SLF,1.5,6,20,0.9950068666085045,0.9950068666085045,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+geant,SLF,1.5,8,20,0.9953802603240429,0.9953802603240429,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+germany50,SLF,1.5,2,20,0.9891390475248804,0.9891390475248804,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+germany50,SLF,1.5,4,20,0.9898247213540368,0.9898247213540368,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+germany50,SLF,1.5,6,20,0.9902338602538936,0.9902338602538936,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+germany50,SLF,1.5,8,20,0.9903942951742717,0.9903942951742717,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+nobel-eu,SLF,1.5,2,20,0.9880412727187713,0.9880412727187713,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+nobel-eu,SLF,1.5,4,20,0.989978032834717,0.989978032834717,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+nobel-eu,SLF,1.5,6,20,0.9905667740386701,0.9905667740386701,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
+nobel-eu,SLF,1.5,8,20,0.9913589049485376,0.9913589049485376,0.0,0.0,0.0,0.0,,1.0,,1.0,,1.0,1.0,1.0,16,bonferroni+holm+bh,two-sided paired t-test on independent perturbed demand matrices
