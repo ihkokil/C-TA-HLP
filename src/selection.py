@@ -416,15 +416,19 @@ def greedy_select(
 ) -> GreedyResult:
     """Capacity-aware greedy selection of protected key links.
 
-    The greedy repeatedly commits to the feasible key link with the largest
-    expected rescued traffic ``w_e``.  *Feasible* means that adding the
-    key link keeps **every** per-scenario capacity constraint satisfied --
-    the same constraints the MIP enforces.
+    The greedy repeatedly commits to the key link with the largest
+    expected rescued traffic ``w_e``.  It first prefers links that satisfy
+    per-scenario capacity constraints; if no feasible links remain but
+    budget is not filled, it continues selecting from the remaining links
+    (which may cause capacity overload).  The simulator handles overload
+    by proportional traffic dropping, so overload is not fatal.
 
     Ties are broken deterministically by key-link identifier, so the result
     is reproducible byte-for-byte across runs and platforms.
     """
-    usable = [c for c in candidates if c.feasible and c.weight > 0.0]
+    # Include ALL candidates with positive weight, not just feasible ones
+    # (feasibility is checked dynamically during selection)
+    usable = [c for c in candidates if c.weight > 0.0]
     usable.sort(key=lambda c: c.key_link)
     if budget <= 0 or not usable:
         return GreedyResult(selected=set(), objective=0.0)
@@ -436,6 +440,7 @@ def greedy_select(
     phi_trace: Dict[Edge, float] = {}
 
     while remaining and len(selected) < budget:
+        # First pass: prefer feasible candidates
         best: Optional[SelectionCandidate] = None
         best_weight = float("-inf")
         best_phi = 1.0
@@ -455,6 +460,24 @@ def greedy_select(
                     )
                     for variant in candidate.variants
                 )
+        
+        # Second pass: if no feasible candidate, allow infeasible ones
+        if best is None:
+            for candidate in remaining:
+                weight = candidate.weight
+                if weight > best_weight + 1e-15:
+                    best = candidate
+                    best_weight = weight
+                    best_phi = min(
+                        variant_delivered_fraction(
+                            variant,
+                            capacities,
+                            loads.baseline_for(variant.scenario_id),
+                            loads.get(variant.scenario_id),
+                        )
+                        for variant in candidate.variants
+                    )
+        
         if best is None:
             break
 
