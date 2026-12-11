@@ -74,6 +74,7 @@ Do not promote any of these directories to a journal/letter result source. Prese
 ### P1 — Repository and documentation do not reflect the current state
 
 - `README.md` still has a 41-test badge and describes submission artifacts as gitignored; current tests are 110 passed/1 skipped in a compatible local environment, and `submission/` sources are tracked. `.gitignore` is empty.
+- The first engineering-tag run exposed a manifest omission: nine tracked Rocketfuel `.cch` inputs were not listed in `config/data_manifest.json`. The manifest now records their byte sizes and SHA-256 hashes, and `python scripts/verify_data_manifest.py` passes locally. This is a data-integrity inventory correction; it does not establish licensing or research suitability for Rocketfuel claims.
 - `docs/repo_map.md`, `docs/ci_design.md`, `docs/paper_claims_inventory.md`, and `docs/CHANGELOG.md` contain Phase 0 descriptions and outdated state. For example, `ci_design.md` says heavy tags are not enabled, despite the current workflow and successful heavy campaign jobs.
 - `AGENTS.md` calls `docx/Q1_Readiness_Audit_2026-12-08.md` authoritative, but that file is absent from this checkout. The only file under `docx/` is a PDF of the source paper; it was not used as manuscript verification.
 - Generated Python bytecode and one-off `test_fix*.py` files are tracked in the repository. These are a release-hygiene issue and make source review/hash boundaries harder to understand.
