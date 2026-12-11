@@ -5,9 +5,25 @@
     "runner_image": "ubuntu24",
     "runner_image_version": "20261129.29.1"
   },
-  "failed_steps": [],
-  "finished_at": null,
-  "jobs": {},
+  "failed_steps": [
+    {
+      "conclusion": "failure",
+      "job": "Fast Tier Validation",
+      "step": "Run unit tests"
+    }
+  ],
+  "finished_at": "2026-12-11T12:49:50.823509+00:00",
+  "jobs": {
+    "Canonical Campaign (Heavy)": "skipped",
+    "Fast Tier Validation": "failure",
+    "Headroom Sweep (Heavy)": "skipped",
+    "Manuscript Build (Heavy)": "skipped",
+    "Mechanism Diagnostics (Heavy)": "skipped",
+    "Paper Gate Evaluation (Heavy)": "skipped",
+    "Red Team Review (Heavy)": "skipped",
+    "Statistical Campaign (Heavy)": "skipped",
+    "Stress Test (Heavy)": "skipped"
+  },
   "ref": "refs/tags/run/confirmatory/003",
   "reporting_code_files": [
     "archive/v0_submission/IEEEtran.cls",
@@ -88,6 +104,6 @@
   "run_url": "https://github.com/ihkokil/C-TA-HLP/actions/runs/48785916622",
   "sha": "605c41669ea63d48c78b3185fe666438b3982934",
   "started_at": "2026-12-11T12:49:05.829785+00:00",
-  "state": "running",
+  "state": "failure",
   "workflow": "C-TA-HLP Reproducibility"
 }
