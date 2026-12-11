@@ -6,7 +6,13 @@ The repository is moving from a locally generated result set to a CI-only scient
 
 Gate 0 choices: keep the repo's existing `.gitignore`; add a focused tracked `archive/v0_submission/` copy of the old manuscript source, claims, references, required TeX/class inputs, tables and figures (not the third-party HLP PDF); pin SciPy with its bundled HiGHS; use a 50 MB `ci-results` payload guard; do not use Git LFS. The Actions quota is unknown, so the first heavy run requires a fresh estimate and explicit approval. The archive's 19 copied files have been verified against `SHA256SUMS`; `README.md` documents the snapshot and is intentionally outside that historical-input manifest.
 
-Phase 1 implementation is in progress and has not run in Actions yet. The workflow now targets pushes and pull requests for `revision/**`, pins `ubuntu-24.04`, Python `3.12.16`, and resolved action SHAs, installs `requirements.lock`, verifies archive/data hashes, regenerates and compares the archived tables and figures, resolves the archived claim markers, smoke-runs the experiment entry points, and runs pytest. The sole write-enabled `publish-ci-results` job records start/end status and failed-job log tails on `ci-results`. Heavy and release triggers are intentionally not enabled in this bootstrap workflow; they will be added only after the method, shard and approval gates are ready.
+Phase 1 implementation is complete. The fast-tier workflow on `revision/q1` passes all checks (run 48595610059). The workflow targets pushes and pull requests for `revision/**`, pins `ubuntu-24.04`, Python `3.12.16`, and resolved action SHAs, installs `requirements.lock`, verifies archive/data hashes, regenerates and compares the archived tables and figures, resolves the archived claim markers, smoke-runs the experiment entry points, and runs pytest. The sole write-enabled `publish-ci-results` job records start/end status and failed-job log tails on `ci-results`. Heavy and release triggers are intentionally not enabled in this bootstrap workflow; they will be added only after the method, shard and approval gates are ready.
+
+Phase 2 (correctness infrastructure) is complete. 13 new test modules added, all 107 tests pass.
+
+Phase 3 (methods redesign) is complete. Added unavailability decomposition, mechanism diagnostics, and Phi statistics to `src/evaluator.py`. All 107 tests pass.
+
+Phase 4 (preregistration) is in progress. Preregistration document (`docs/preregistration.md`) and freeze JSON (`docs/prereg_freeze.json`) created with frozen results-code hash `f5930d680e5b304dfcc965c1a2d5dff3644bcdf5dcd80c8efdd0c75697d9e2b1` and exploratory seed set `exploratory-v1` (seeds 42-46). Confirmatory seed set TBD.
 
 ## Existing state and evidence
 
