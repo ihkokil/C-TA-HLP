@@ -154,7 +154,7 @@ jobs:
       - name: Run canonical campaign
         run: |
           python -m experiments.run_canonical_campaign \
-            --mode exploratory \
+            --seed-set confirmatory-v1 \
             --out-dir results/canonical
       - name: Upload canonical results
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

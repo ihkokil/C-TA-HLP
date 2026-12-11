@@ -6,8 +6,8 @@
   "reporting_code_hash": "a212ac1aa1c0bc533333356c504a2162c724a63573bfdf28aec38d664b27f5c0",
   "seed_set_id": "exploratory-v1",
   "seed_set_seeds": [42, 43, 44, 45, 46],
-  "confirmatory_seed_set_id": null,
-  "confirmatory_seed_set_seeds": [],
+  "confirmatory_seed_set_id": "confirmatory-v1",
+  "confirmatory_seed_set_seeds": [100, 101, 102, 103, 104],
   "cells": {
     "topologies": ["abilene", "geant", "germany50", "nobel-eu"],
     "budgets": [2, 4, 6, 8],

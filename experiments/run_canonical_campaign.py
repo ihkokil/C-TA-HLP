@@ -839,12 +839,22 @@ def main() -> int:
     with open(os.path.join(ROOT, "config", "seed_sets.json"), encoding="utf-8") as seed_file:
         seed_sets = json.load(seed_file)
     exploratory_seed_set = seed_sets["exploratory"]
-    if args.seed_set not in (None, exploratory_seed_set["id"]):
+    confirmatory_seed_set = seed_sets.get("confirmatory", {"id": None, "seeds": []})
+
+    # Determine which seed set to use
+    if args.seed_set is None:
+        # Default to exploratory
+        args.seed_set = exploratory_seed_set["id"]
+        configured_seeds = exploratory_seed_set["seeds"]
+    elif args.seed_set == exploratory_seed_set["id"]:
+        configured_seeds = exploratory_seed_set["seeds"]
+    elif args.seed_set == confirmatory_seed_set["id"]:
+        configured_seeds = confirmatory_seed_set["seeds"]
+    else:
         raise ValueError(
-            "The requested seed set is not configured for exploratory runs."
+            f"Unknown seed set: {args.seed_set}. Available: {exploratory_seed_set['id']}, {confirmatory_seed_set['id']}"
         )
-    args.seed_set = exploratory_seed_set["id"]
-    configured_seeds = exploratory_seed_set["seeds"]
+
     if args.canonical_seeds is not None and args.canonical_seeds != configured_seeds:
         raise ValueError(
             "Custom canonical seeds must be declared in config/seed_sets.json."

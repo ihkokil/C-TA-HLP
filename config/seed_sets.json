@@ -5,7 +5,7 @@
     "seeds": [42, 43, 44, 45, 46]
   },
   "confirmatory": {
-    "id": null,
-    "seeds": []
+    "id": "confirmatory-v1",
+    "seeds": [100, 101, 102, 103, 104]
   }
 }
