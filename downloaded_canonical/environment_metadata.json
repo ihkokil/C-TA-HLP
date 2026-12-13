@@ -1,0 +1,64 @@
+{
+  "command_line": "/home/runner/work/C-TA-HLP/C-TA-HLP/experiments/run_canonical_campaign.py --seed-set confirmatory-v1 --out-dir results/canonical",
+  "argv": [
+    "/home/runner/work/C-TA-HLP/C-TA-HLP/experiments/run_canonical_campaign.py",
+    "--seed-set",
+    "confirmatory-v1",
+    "--out-dir",
+    "results/canonical"
+  ],
+  "python_version": "3.12.16 (main, Oct 26 2026, 02:50:49) [GCC 13.3.0]",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "processor": "x86_64",
+  "numpy_version": "2.5.5",
+  "pandas_version": "3.1.2",
+  "scipy_version": "1.18.1",
+  "git_commit": "7430a5487b18f885e90731af99ca7cce960575d3",
+  "elapsed_seconds": 2438.136994123459,
+  "seeds": {
+    "seed": 42,
+    "crn_seed": 12345,
+    "n_perturbations": 20,
+    "perturbation_std": 0.2,
+    "canonical_perturbation_seed_sentinel": -1
+  },
+  "configuration": {
+    "topologies": [
+      "abilene",
+      "geant",
+      "germany50",
+      "nobel-eu"
+    ],
+    "budgets": [
+      2,
+      4,
+      6,
+      8
+    ],
+    "baselines": [
+      "LFC_Only",
+      "Random",
+      "HLP_2020",
+      "Max_Traffic",
+      "Max_Traffic_Cap",
+      "C_TA_HLP",
+      "Optimal_ILP"
+    ],
+    "failure_models": [
+      "SLF",
+      "SRLG"
+    ],
+    "headroom_factors": [
+      1.1,
+      1.25,
+      1.5,
+      2.0
+    ],
+    "dataset": "sndlib",
+    "estimands": [
+      "unconditional"
+    ],
+    "seed_set_id": "confirmatory-v1"
+  }
+}

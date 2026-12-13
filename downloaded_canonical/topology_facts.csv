@@ -1,0 +1,5 @@
+topology,num_nodes,num_edges,edge_node_ratio,demand_skew,demand_source,capacity_model,num_key_links,num_candidate_tunnels,num_candidate_links,num_feasible_candidate_links,lfc_per_prefix_coverage,lfc_per_link_coverage,traffic_total
+abilene,12,15,1.25,1823.901287553648,sndlib_static_demand_matrix,"synthetic_alpha_x_max(baseline_link_load, mean_link_load)",11,35,10,7,0.6439393939393939,0.3106060606060606,3000002.0
+geant,22,36,1.6363636363636365,241173.0,sndlib_static_demand_matrix,"synthetic_alpha_x_max(baseline_link_load, mean_link_load)",17,69,17,14,0.8506493506493507,0.5995670995670995,2999992.0
+germany50,50,88,1.76,38.0,sndlib_static_demand_matrix,"synthetic_alpha_x_max(baseline_link_load, mean_link_load)",53,230,52,51,0.7930612244897959,0.5926530612244898,2365.0
+nobel-eu,28,41,1.4642857142857142,27.0,sndlib_static_demand_matrix,"synthetic_alpha_x_max(baseline_link_load, mean_link_load)",33,138,32,31,0.7698412698412699,0.541005291005291,1898.0
