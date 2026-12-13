@@ -6,8 +6,18 @@
     "runner_image_version": "20261129.29.1"
   },
   "failed_steps": [],
-  "finished_at": null,
-  "jobs": {},
+  "finished_at": "2026-12-13T04:08:08.575717+00:00",
+  "jobs": {
+    "Canonical Campaign (Heavy)": "skipped",
+    "Fast Tier Validation": "success",
+    "Headroom Sweep (Heavy)": "skipped",
+    "Manuscript Build (Heavy)": "skipped",
+    "Mechanism Diagnostics (Heavy)": "skipped",
+    "Paper Gate Evaluation (Heavy)": "skipped",
+    "Red Team Review (Heavy)": "skipped",
+    "Statistical Campaign (Heavy)": "skipped",
+    "Stress Test (Heavy)": "skipped"
+  },
   "ref": "refs/heads/revision/q1",
   "reporting_code_files": [
     "archive/v0_submission/IEEEtran.cls",
@@ -88,6 +98,6 @@
   "run_url": "https://github.com/ihkokil/C-TA-HLP/actions/runs/49064825783",
   "sha": "7430a5487b18f885e90731af99ca7cce960575d3",
   "started_at": "2026-12-13T04:05:40.856563+00:00",
-  "state": "running",
+  "state": "success",
   "workflow": "C-TA-HLP Reproducibility"
 }
