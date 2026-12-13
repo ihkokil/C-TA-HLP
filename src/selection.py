@@ -558,8 +558,8 @@ def _compute_modified_weights(
     for c in candidates:
         penalty = 0.0
         for v in c.variants:
-            for k in v.repair_edges:
-                penalty += lambdas.get((v.scenario_id, k), 0.0) * v.detour_shifts.get(k, 0.0)
+            for k, shift in v.detour_shifts.items():
+                penalty += lambdas.get((v.scenario_id, k), 0.0) * shift
         modified[c.key_link] = c.weight - penalty
     return modified
 
@@ -633,17 +633,26 @@ def _compute_subgradient(
             for k, shift in v.detour_shifts.items():
                 per_scenario[v.scenario_id][k] += shift
 
-    violations = {}
-    for scenario_id, shifts in per_scenario.items():
+    # Return the full residual for every capacity constraint touched by any
+    # candidate, including negative residuals (slack). Omitting slack
+    # constraints is not a valid subgradient: multipliers must be allowed to
+    # decrease when a previously congested link becomes underloaded.
+    constraint_keys = {
+        (v.scenario_id, k)
+        for c in candidates
+        for v in c.variants
+        for k in v.detour_shifts
+    }
+    residuals = {}
+    for scenario_id, k in constraint_keys:
         baseline = (scenario_baselines or {}).get(scenario_id, baseline_loads)
-        for k, shift in shifts.items():
-            cap = capacities.get(k, float("inf"))
-            if cap <= 0:
-                continue
-            load = baseline.get(k, 0.0) + shift
-            if load > cap:
-                violations[(scenario_id, k)] = load - cap
-    return violations
+        cap = capacities.get(k, float("inf"))
+        if cap == float("inf"):
+            continue
+        residuals[(scenario_id, k)] = (
+            baseline.get(k, 0.0) + per_scenario[scenario_id].get(k, 0.0) - cap
+        )
+    return residuals
 
 
 def _compute_step_size(
@@ -734,8 +743,11 @@ def lrg_select(
             dual_bound += lam * (capacities.get(k, float("inf")) - baseline.get(k, 0.0))
         dual_bound += greedy_modified_obj
 
-        # Track best
-        if primal_objective > best_primal_objective:
+        # Only feasible selections are valid primal incumbents. The relaxed
+        # maximizer is commonly infeasible; accepting it here can make LRG
+        # return a solution that violates the exact same capacity constraints
+        # enforced by greedy_select and mip_select.
+        if feasible and primal_objective > best_primal_objective:
             best_primal_objective = primal_objective
             best_primal_selected = selected.copy()
             best_iteration = iteration
