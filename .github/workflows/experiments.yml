@@ -98,7 +98,7 @@ jobs:
       - name: Run unit tests
         run: make test OUT="$RUNNER_TEMP/test"
       - name: Upload fast-tier evidence
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@v4
         with:
           name: fast-tier-evidence-${{ github.run_id }}
           path: |
@@ -157,7 +157,7 @@ jobs:
             --seed-set confirmatory-v1 \
             --out-dir results/canonical
       - name: Upload canonical results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@v4
         with:
           name: canonical-results-${{ github.run_id }}
           path: |
@@ -193,7 +193,7 @@ jobs:
             --seed 42 \
             --out results/statistical
       - name: Upload statistical results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@v4
         with:
           name: statistical-results-${{ github.run_id }}
           path: |
@@ -228,7 +228,7 @@ jobs:
             --headroom-factors 1.1 1.25 1.5 2.0 \
             --skip-stress
       - name: Upload headroom results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@v4
         with:
           name: headroom-results-${{ github.run_id }}
           path: |
@@ -260,7 +260,7 @@ jobs:
           python -m experiments.run_mechanism_diagnostics \
             --out-dir results/stress
       - name: Upload stress results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@v4
         with:
           name: stress-results-${{ github.run_id }}
           path: |
@@ -292,7 +292,7 @@ jobs:
           python -m experiments.run_mechanism_diagnostics \
             --out-dir results/mechanism
       - name: Upload mechanism results
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@v4
         with:
           name: mechanism-results-${{ github.run_id }}
           path: |
@@ -320,7 +320,7 @@ jobs:
           python -m pip install pip==26.3
           python -m pip install --requirement requirements.lock
       - name: Download canonical results
-        uses: actions/download-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/download-artifact@v4
         with:
           name: canonical-results-${{ github.run_id }}
           path: results/canonical
@@ -331,7 +331,7 @@ jobs:
             --freeze docs/prereg_freeze.json \
             --output paper_gate_evaluation.json
       - name: Upload paper gate evaluation
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@v4
         with:
           name: paper-gate-${{ github.run_id }}
           path: |
@@ -372,7 +372,7 @@ jobs:
             --output submission/C_TA_HLP_Manuscript/bare_jrnl_resolved.tex \
             --values-out submission/C_TA_HLP_Manuscript/generated/claim_values.json
       - name: Upload manuscript
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@v4
         with:
           name: manuscript-${{ github.run_id }}
           path: |
@@ -403,7 +403,7 @@ jobs:
           python -m scripts.verify_canonical_artifacts \
             --results-dir results/canonical
       - name: Upload red team review
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@v4
         with:
           name: red-team-${{ github.run_id }}
           path: |

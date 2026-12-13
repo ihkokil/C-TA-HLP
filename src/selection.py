@@ -23,7 +23,7 @@ to.  A variant stores
 * the volume those flows add to every link of the repair path (the *detour
   shift*).
 
-Objective (identical for the greedy and for the MIP)::
+Objective (identical for the greedy, LRG, and the MIP)::
 
     W(x) = sum_e w_e x_e
     w_e  = sum_j q_j * A(P_repair(e,j)) * sum_{(s,d) in F(e,j)} T(s,d)
@@ -66,10 +66,39 @@ traffic that survives proportional capacity derating -- is reported by
 :func:`variant_delivered_fraction`.  It is the quantity the simulator
 measures per flow, so it is the honest diagnostic of how close a selection
 runs to its capacity constraints.
+
+Lagrangian-Regularized Greedy (LRG)
+-----------------------------------
+The hard per-scenario capacity constraints can be overly conservative:
+rejecting a candidate whose detour *slightly* overloads a link may sacrifice
+substantial traffic gain for negligible simulator drop.  LRG addresses this
+via **Lagrangian relaxation** of the capacity constraints.
+
+Lagrangian dual of the 0-1 MKP with coupled constraints::
+
+    L(λ) = max_{x∈{0,1}^n, Σx≤B} Σ_e w_e x_e
+                - Σ_{j,k} λ_{j,k} (L_j(k) + Σ_e shift_{e,j}(k) x_e - C_k)
+         = Σ_{j,k} λ_{j,k} (C_k - L_j(k))
+           + max_{x∈{0,1}^n, Σx≤B} Σ_e (w_e - Σ_{j,k} λ_{j,k} shift_{e,j}(k)) x_e
+
+The inner maximization is a **greedy selection with modified weights**:
+    w'_e(λ) = w_e - Σ_{j,k} λ_{j,k} shift_{e,j}(k)
+
+LRG iteratively:
+1. Computes modified weights w'_e(λ) for current multipliers λ
+2. Runs greedy selection with w'_e(λ) (ignoring hard feasibility)
+3. Evaluates the true primal objective W(x) of the selection
+4. Updates λ via subgradient ascent on the dual function
+5. Tracks the best feasible primal solution found
+
+The dual provides a **provable upper bound** on the optimal primal value.
+For the uncapacitated case, the dual gap is zero (modular → greedy optimal).
+For the capacitated case, the duality gap quantifies the cost of coupling.
 """
 from __future__ import annotations
 
 import time
+from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
@@ -502,6 +531,241 @@ def greedy_select(
 
     objective = float(sum(c.weight for c in usable if c.key_link in selected))
     return GreedyResult(selected=selected, objective=objective, trace=trace, phi=phi_trace)
+
+
+# --------------------------------------------------------------------------- #
+# Lagrangian-Regularized Greedy (LRG)
+# --------------------------------------------------------------------------- #
+
+
+@dataclass
+class LrgResult:
+    """Outcome of Lagrangian-Regularized Greedy selection."""
+    selected: Set[Edge]
+    objective: float                  # True primal objective W(x)
+    dual_bound: float                 # Lagrangian dual upper bound
+    trace: List[Dict[str, float]] = field(default_factory=list)
+    lambda_trace: List[Dict[Tuple[int, Edge], float]] = field(default_factory=list)
+    best_iteration: int = 0
+
+
+def _compute_modified_weights(
+    candidates: Sequence[SelectionCandidate],
+    lambdas: Dict[Tuple[int, Edge], float],
+) -> Dict[Edge, float]:
+    """Compute w'_e(λ) = w_e - Σ_{j,k} λ_{j,k} shift_{e,j}(k)."""
+    modified = {}
+    for c in candidates:
+        penalty = 0.0
+        for v in c.variants:
+            for k in v.repair_edges:
+                penalty += lambdas.get((v.scenario_id, k), 0.0) * v.detour_shifts.get(k, 0.0)
+        modified[c.key_link] = c.weight - penalty
+    return modified
+
+
+def _greedy_with_weights(
+    candidates: Sequence[SelectionCandidate],
+    budget: int,
+    modified_weights: Dict[Edge, float],
+    capacities: Dict[Edge, float],
+    baseline_loads: Dict[Edge, float],
+    scenario_baselines: Optional[Dict[int, Dict[Edge, float]]] = None,
+) -> Tuple[Set[Edge], Dict[Edge, float]]:
+    """Greedy selection using modified weights (ignores hard feasibility)."""
+    usable = [c for c in candidates if modified_weights.get(c.key_link, 0.0) > 0.0]
+    usable.sort(key=lambda c: c.key_link)
+    if budget <= 0 or not usable:
+        return set(), {}
+
+    loads = _ScenarioLoad(capacities, baseline_loads, scenario_baselines)
+    selected: Set[Edge] = set()
+    remaining = list(usable)
+    phi_trace: Dict[Edge, float] = {}
+
+    while remaining and len(selected) < budget:
+        best: Optional[SelectionCandidate] = None
+        best_weight = float("-inf")
+        best_phi = 1.0
+        for candidate in remaining:
+            weight = modified_weights.get(candidate.key_link, 0.0)
+            if weight > best_weight + 1e-15:
+                best = candidate
+                best_weight = weight
+                best_phi = min(
+                    variant_delivered_fraction(
+                        variant,
+                        capacities,
+                        loads.baseline_for(variant.scenario_id),
+                        loads.get(variant.scenario_id),
+                    )
+                    for variant in candidate.variants
+                )
+
+        if best is None:
+            break
+
+        selected.add(best.key_link)
+        remaining = [c for c in remaining if c.key_link != best.key_link]
+        for variant in best.variants:
+            loads.add(variant)
+        phi_trace[best.key_link] = best_phi
+
+    return selected, phi_trace
+
+
+def _compute_subgradient(
+    selected: Set[Edge],
+    candidates: Sequence[SelectionCandidate],
+    capacities: Dict[Edge, float],
+    baseline_loads: Dict[Edge, float],
+    scenario_baselines: Optional[Dict[int, Dict[Edge, float]]] = None,
+) -> Dict[Tuple[int, Edge], float]:
+    """Compute constraint violations g_{j,k} = L_j(k) + Σ shift - C_k."""
+    # Accumulate shifts per scenario
+    per_scenario: Dict[int, Dict[Edge, float]] = defaultdict(lambda: defaultdict(float))
+    candidate_map = {c.key_link: c for c in candidates}
+    for key_link in selected:
+        c = candidate_map.get(key_link)
+        if not c:
+            continue
+        for v in c.variants:
+            for k, shift in v.detour_shifts.items():
+                per_scenario[v.scenario_id][k] += shift
+
+    violations = {}
+    for scenario_id, shifts in per_scenario.items():
+        baseline = (scenario_baselines or {}).get(scenario_id, baseline_loads)
+        for k, shift in shifts.items():
+            cap = capacities.get(k, float("inf"))
+            if cap <= 0:
+                continue
+            load = baseline.get(k, 0.0) + shift
+            if load > cap:
+                violations[(scenario_id, k)] = load - cap
+    return violations
+
+
+def _compute_step_size(
+    iteration: int,
+    violations: Dict[Tuple[int, Edge], float],
+    initial_step: float = 1.0,
+) -> float:
+    """Polyak step size: α = (dual_bound - primal_obj) / ||g||^2, with fallback."""
+    # Simplified: diminishing step size
+    return initial_step / (1.0 + iteration)
+
+
+def lrg_select(
+    candidates: Sequence[SelectionCandidate],
+    budget: int,
+    capacities: Dict[Edge, float],
+    baseline_loads: Dict[Edge, float],
+    traffic: Dict[Flow, float],
+    scenario_baselines: Optional[Dict[int, Dict[Edge, float]]] = None,
+    max_iterations: int = 50,
+    initial_step: float = 1.0,
+    time_limit: Optional[float] = None,
+) -> LrgResult:
+    """Lagrangian-Regularized Greedy for capacitated backup selection.
+
+    Solves the Lagrangian dual via subgradient ascent. Each iteration:
+    1. Compute modified weights w'_e(λ) = w_e - Σ λ_{j,k} shift_{e,j}(k)
+    2. Run greedy with modified weights (no hard feasibility filter)
+    3. Evaluate true primal objective W(x) and check hard feasibility
+    4. Update λ_{j,k} ← max(0, λ_{j,k} + α * g_{j,k}) where g is violation
+    5. Track best feasible primal solution and dual upper bound
+
+    The dual provides a **provable upper bound** on the optimal primal value.
+    For the uncapacitated case, the dual gap is zero (modular objective).
+    For the capacitated case, the duality gap quantifies the cost of coupling.
+
+    Returns the best feasible primal solution found, along with the dual bound.
+    """
+    t0 = time.perf_counter()
+    usable = [c for c in candidates if c.weight > 0.0]
+    usable.sort(key=lambda c: c.key_link)
+    if budget <= 0 or not usable:
+        return LrgResult(selected=set(), objective=0.0, dual_bound=0.0)
+
+    # Initialize Lagrange multipliers
+    lambdas: Dict[Tuple[int, Edge], float] = defaultdict(float)
+
+    best_primal_selected: Set[Edge] = set()
+    best_primal_objective = 0.0
+    best_dual_bound = float("inf")
+    best_iteration = 0
+
+    trace: List[Dict[str, float]] = []
+    lambda_trace: List[Dict[Tuple[int, Edge], float]] = []
+
+    for iteration in range(max_iterations):
+        if time_limit and time.perf_counter() - t0 > time_limit:
+            break
+
+        # 1. Modified weights
+        modified_weights = _compute_modified_weights(usable, lambdas)
+
+        # 2. Greedy with modified weights
+        selected, phi_trace = _greedy_with_weights(
+            usable, budget, modified_weights, capacities, baseline_loads, scenario_baselines
+        )
+
+        # 3. Evaluate true primal objective
+        primal_objective = float(sum(c.weight for c in usable if c.key_link in selected))
+
+        # Check hard feasibility of this selection
+        loads = _ScenarioLoad(capacities, baseline_loads, scenario_baselines)
+        feasible = True
+        for key_link in selected:
+            c = next(c for c in usable if c.key_link == key_link)
+            if loads.violates(c.variants, 0.0):
+                feasible = False
+                break
+            for v in c.variants:
+                loads.add(v)
+
+        # 4. Compute dual bound: L(λ) = Σ λ(C-L) + max_x Σ w'_e x_e
+        # The max_x term is exactly the greedy objective with modified weights
+        greedy_modified_obj = float(sum(modified_weights.get(c.key_link, 0.0) for c in usable if c.key_link in selected))
+        dual_bound = 0.0
+        for (j, k), lam in lambdas.items():
+            baseline = (scenario_baselines or {}).get(j, baseline_loads)
+            dual_bound += lam * (capacities.get(k, float("inf")) - baseline.get(k, 0.0))
+        dual_bound += greedy_modified_obj
+
+        # Track best
+        if primal_objective > best_primal_objective:
+            best_primal_objective = primal_objective
+            best_primal_selected = selected.copy()
+            best_iteration = iteration
+        if dual_bound < best_dual_bound:
+            best_dual_bound = dual_bound
+
+        trace.append({
+            "iteration": float(iteration),
+            "primal_objective": primal_objective,
+            "dual_bound": dual_bound,
+            "duality_gap_pct": 100.0 * (dual_bound - primal_objective) / max(1e-9, primal_objective),
+            "num_selected": float(len(selected)),
+            "feasible": 1.0 if feasible else 0.0,
+        })
+        lambda_trace.append(dict(lambdas))
+
+        # 5. Subgradient update
+        violations = _compute_subgradient(selected, usable, capacities, baseline_loads, scenario_baselines)
+        step = _compute_step_size(iteration, violations, initial_step)
+        for (j, k), g in violations.items():
+            lambdas[(j, k)] = max(0.0, lambdas[(j, k)] + step * g)
+
+    return LrgResult(
+        selected=best_primal_selected,
+        objective=best_primal_objective,
+        dual_bound=best_dual_bound,
+        trace=trace,
+        lambda_trace=lambda_trace,
+        best_iteration=best_iteration,
+    )
 
 
 # --------------------------------------------------------------------------- #

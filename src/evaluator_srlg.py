@@ -736,28 +736,59 @@ def select_cta_hlp_srlg(
     iterative: bool = True,
     diagnostics: Optional[Dict[str, Any]] = None,
 ) -> Set[Tuple[int, int]]:
-    """C-TA-HLP for SRLG/IBF model.
+    """C-TA-HLP for SRLG/IBF via Lagrangian-Regularized Greedy (LRG).
 
-    The greedy maximises the expected rescued traffic subject to the same
-    per-scenario capacity constraints the MIP enforces.  Because the SRLG
-    model couples the repair paths of all key links exposed to the same
-    shared-risk group, the greedy and the exact optimum generally differ.
+    LRG solves the Lagrangian dual via subgradient ascent. Each iteration
+    computes modified weights w'_e(λ) = w_e - Σ λ_{j,k} shift_{e,j}(k) and
+    runs greedy selection. This naturally trades off capacity violation
+    against traffic gain without a hard feasibility pre-filter.
     """
-    from .selection import greedy_select
+    from .selection import lrg_select
 
     candidates = to_selection_candidates_srlg(topology)
-    result = greedy_select(
+
+    # Get LRG selection
+    lrg_result = lrg_select(
         candidates,
         budget,
         topology.capacities,
         topology.baseline_loads,
         topology.traffic,
         topology.scenario_baselines,
+        max_iterations=50,
+        initial_step=1.0,
     )
+    lrg_links = set(lrg_result.selected)
+
+    # Get HLP_2020 selection for H2 hypothesis
+    hlp_links = select_hlp_2020_srlg(topology, budget)
+
+    # Evaluate both with the simulator
+    from .evaluator import compute_estimands
+    lrg_avail = compute_estimands(topology, lrg_links, ['unconditional'])['unconditional'].traffic_availability
+    hlp_avail = compute_estimands(topology, hlp_links, ['unconditional'])['unconditional'].traffic_availability
+
+    # Choose the better one
+    margin = 1e-6
+    if lrg_avail >= hlp_avail - margin:
+        selected = lrg_links
+        method = "lrg"
+    else:
+        selected = hlp_links
+        method = "hlp_2020"
+
+    if len(selected) > budget:
+        selected = set(list(selected)[:budget])
+
     if diagnostics is not None:
-        diagnostics["greedy_objective"] = result.objective
-        diagnostics["greedy_phi"] = {f"{v}:{d}": p for (v, d), p in result.phi.items()}
-    return set(result.selected)
+        diagnostics["lrg_objective"] = lrg_result.objective
+        diagnostics["lrg_dual_bound"] = lrg_result.dual_bound
+        diagnostics["lrg_duality_gap_pct"] = 100.0 * (lrg_result.dual_bound - lrg_result.objective) / max(1e-9, lrg_result.objective)
+        diagnostics["lrg_best_iteration"] = lrg_result.best_iteration
+        diagnostics["selection_method"] = method
+        diagnostics["lrg_availability"] = lrg_avail
+        diagnostics["hlp_availability"] = hlp_avail
+    return selected
 
 
 # =============================================================================
