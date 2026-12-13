@@ -270,6 +270,11 @@ def main() -> int:
     parser.add_argument("--results-dir", type=Path, default=Path("results/canonical"))
     parser.add_argument("--freeze", type=Path, default=Path("docs/prereg_freeze.json"))
     parser.add_argument("--output", type=Path, default=Path("paper_gate_evaluation.json"))
+    parser.add_argument(
+        "--require-letter",
+        action="store_true",
+        help="Return a failing exit code unless the preregistered criteria justify a letter.",
+    )
     args = parser.parse_args()
 
     freeze = load_preregistration(args.freeze)
@@ -281,18 +286,45 @@ def main() -> int:
 
     print("Evaluating H1...")
     h1 = evaluate_h1(canonical_path, freeze)
-    print(f"  H1 supported: {h1['h1_supported']}")
-    print(f"  Significant (Bonferroni): {h1['significant_bonferroni']}/16")
+    print(f"  H1 supported: {h1.get('h1_supported', False)}")
+    print(f"  Significant (Bonferroni): {h1.get('significant_bonferroni', 0)}/16")
 
     print("Evaluating H2...")
     h2 = evaluate_h2(canonical_path, freeze)
-    print(f"  H2 supported: {h2['h2_supported']}")
-    print(f"  All non-inferior: {h2['all_non_inferior']}")
+    print(f"  H2 supported: {h2.get('h2_supported', False)}")
+    print(f"  All non-inferior: {h2.get('all_non_inferior', False)}")
 
     print("Evaluating H3...")
     h3 = evaluate_h3(canonical_path, freeze)
-    print(f"  H3 supported: {h3['h3_supported']}")
+    print(f"  H3 supported: {h3.get('h3_supported', False)}")
     print(f"  Min ratio: {h3.get('min_ratio', 'N/A')}")
+
+    # A completed evaluation must include the full frozen family and every
+    # confirmatory seed. Missing inputs are an execution/data failure; they
+    # must not be mistaken for a valid negative paper-path decision.
+    cells = freeze.get("cells", {})
+    expected_comparisons = len(cells.get("topologies", [])) * len(cells.get("budgets", []))
+    expected_seeds = freeze.get("confirmatory_seed_set_seeds", [])
+    expected_h3_cells = expected_comparisons * len(expected_seeds)
+    h1_comparisons = h1.get("comparisons", [])
+    h2_comparisons = h2.get("comparisons", [])
+    if (
+        not expected_comparisons
+        or not expected_seeds
+        or len(h1_comparisons) != expected_comparisons
+        or len(h2_comparisons) != expected_comparisons
+        or any(row.get("n_seeds") != len(expected_seeds) for row in h1_comparisons)
+        or any(row.get("n_seeds") != len(expected_seeds) for row in h2_comparisons)
+        or h3.get("n_cells") != expected_h3_cells
+    ):
+        print(
+            "ERROR: incomplete confirmatory evidence: expected "
+            f"{expected_comparisons} H1/H2 comparisons with {len(expected_seeds)} seeds "
+            f"and {expected_h3_cells} H3 cells; observed "
+            f"{len(h1_comparisons)} H1, {len(h2_comparisons)} H2, "
+            f"{h3.get('n_cells', 0)} H3."
+        )
+        return 2
 
     print("Evaluating letter gate...")
     gate = evaluate_letter_gate(h1, h2, h3)
@@ -300,6 +332,7 @@ def main() -> int:
 
     # Save evaluation
     output = {
+        "evaluation_status": "completed",
         "h1": h1,
         "h2": h2,
         "h3": h3,
@@ -312,9 +345,17 @@ def main() -> int:
     if gate["letter_justified"]:
         print("\n✓ LETTER JUSTIFIED: All three hypotheses supported.")
         return 0
-    else:
-        print("\n✗ LETTER NOT JUSTIFIED: One or more hypotheses not supported.")
+
+    print("\n✗ LETTER NOT JUSTIFIED: One or more hypotheses not supported.")
+    if args.require_letter:
+        print("The --require-letter policy makes this evaluation fail.")
         return 1
+
+    # A negative scientific decision is a valid evaluation, not a software
+    # failure. The preregistered paper-path plan explicitly permits proceeding
+    # without a letter when its thresholds are not met.
+    print("Evaluation completed successfully; proceed without a letter.")
+    return 0
 
 
 if __name__ == "__main__":

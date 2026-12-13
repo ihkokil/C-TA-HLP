@@ -1397,6 +1397,51 @@
       "sha256": "82c86f10ec59016c306664359b94abd59a40d6fe7f6a313fdc706af1770a764d"
     },
     {
+      "path": "data/rocketfuel/Exodus.cch",
+      "bytes": 75787,
+      "sha256": "37183def208a3d52c351f96c40d2f395cd34b03875232d5bb6e4faf8c2344a97"
+    },
+    {
+      "path": "data/rocketfuel/Exodus.r0.cch",
+      "bytes": 19767,
+      "sha256": "77e82fd25726ab31bc62405142ffbca1541aba17ae2ef1d8e7949cac729a603a"
+    },
+    {
+      "path": "data/rocketfuel/Sprint.cch",
+      "bytes": 1028913,
+      "sha256": "443b06dac1b0b5fe16bdcafefe37fe339dbc88fbeb47ec53996bd44bf040b79e"
+    },
+    {
+      "path": "data/rocketfuel/Sprint.r0.cch",
+      "bytes": 81337,
+      "sha256": "2b3d6cfca8bb49d709bed36eed06c9ee9a0bbd21e5acb8376295881779a5be0f"
+    },
+    {
+      "path": "data/rocketfuel/Sprint315.cch",
+      "bytes": 1028913,
+      "sha256": "443b06dac1b0b5fe16bdcafefe37fe339dbc88fbeb47ec53996bd44bf040b79e"
+    },
+    {
+      "path": "data/rocketfuel/Telstra.cch",
+      "bytes": 330899,
+      "sha256": "296fa5db1aa7422fbe78bd48d863b301f7f7548c6ac72271ee0783ae8142b08d"
+    },
+    {
+      "path": "data/rocketfuel/Telstra.r0.cch",
+      "bytes": 42623,
+      "sha256": "a23d15704be6e08aa57dbffa4251be2e675fb3784a6e56f8ba08a243813d9ba3"
+    },
+    {
+      "path": "data/rocketfuel/Tiscali.cch",
+      "bytes": 61638,
+      "sha256": "db22577683750e08e4f722d764230ad66059ac8c4b25b147f299e20117eed733"
+    },
+    {
+      "path": "data/rocketfuel/Tiscali.r0.cch",
+      "bytes": 21191,
+      "sha256": "6494dc8e480ca48cb654ad139d93a55e40d04c9c5ef4d8bc99a6500716a2900a"
+    },
+    {
       "path": "data/sndlib/abilene.gml",
       "bytes": 2142,
       "sha256": "89d3559ea3fe7baff1b94e2d4f52ea52a3a050a3e8b71df43619377315d734cc"
