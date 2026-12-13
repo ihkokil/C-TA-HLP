@@ -164,9 +164,9 @@ All 41 unit and integration tests should pass (`41 passed`).
 
 ### Reproducibility Commands
 
-The GitHub Actions environment uses the exact versions in `requirements.lock`
-and Python 3.12.16. Reproducibility commands keep generated files under the
-selected output directory:
+The GitHub Actions environment uses the exact versions in `requirements.lock`,
+Python 3.14, and Node.js 24. Reproducibility commands keep generated files under
+the selected output directory:
 
 ```bash
 make smoke OUT=reproduction-output/smoke
