@@ -66,6 +66,7 @@ from .evaluator import (
     compute_scenario_loads,
     apply_capacity_constraints,
     compute_delivered_per_flow,
+    fluid_edge_survival,
     evaluate_scenario,
     compute_estimands,
     select_lfc_only,
@@ -736,18 +737,23 @@ def select_cta_hlp_srlg(
     iterative: bool = True,
     diagnostics: Optional[Dict[str, Any]] = None,
 ) -> Set[Tuple[int, int]]:
-    """C-TA-HLP for SRLG/IBF via Lagrangian-Regularized Greedy (LRG).
+    """Exploratory SRLG/IBF heuristic via Lagrangian-Regularized Greedy.
 
-    LRG solves the Lagrangian dual via subgradient ascent. Each iteration
-    computes modified weights w'_e(λ) = w_e - Σ λ_{j,k} shift_{e,j}(k) and
-    runs greedy selection. This naturally trades off capacity violation
-    against traffic gain without a hard feasibility pre-filter.
+    This selector is **not** the v2 SLF fluid top-B algorithm.  Under SRLG a
+    scenario can contain several candidate repairs at once, so the exact
+    fluid objective is non-additive and the v2 additive decomposition does
+    not apply.  The SRLG rows are therefore reported as an exploratory
+    capacity-aware heuristic and are excluded from the primary H1/H2/H3
+    hypotheses.
+
+    The selector returns the best feasible primal solution found by LRG.  It
+    does **not** fall back to HLP_2020 and it does not truncate a larger
+    selection: the budget is enforced inside LRG, and the reported row is
+    exactly the output of this one algorithm.
     """
     from .selection import lrg_select
 
     candidates = to_selection_candidates_srlg(topology)
-
-    # Get LRG selection
     lrg_result = lrg_select(
         candidates,
         budget,
@@ -758,36 +764,22 @@ def select_cta_hlp_srlg(
         max_iterations=50,
         initial_step=1.0,
     )
-    lrg_links = set(lrg_result.selected)
-
-    # Get HLP_2020 selection for H2 hypothesis
-    hlp_links = select_hlp_2020_srlg(topology, budget)
-
-    # Evaluate both with the simulator
-    from .evaluator import compute_estimands
-    lrg_avail = compute_estimands(topology, lrg_links, ['unconditional'])['unconditional'].traffic_availability
-    hlp_avail = compute_estimands(topology, hlp_links, ['unconditional'])['unconditional'].traffic_availability
-
-    # Choose the better one
-    margin = 1e-6
-    if lrg_avail >= hlp_avail - margin:
-        selected = lrg_links
-        method = "lrg"
-    else:
-        selected = hlp_links
-        method = "hlp_2020"
-
-    if len(selected) > budget:
-        selected = set(list(selected)[:budget])
+    selected = set(lrg_result.selected)
 
     if diagnostics is not None:
+        diagnostics["selection_method"] = "srlg_lrg"
+        diagnostics["exploratory"] = True
+        diagnostics["greedy_objective"] = lrg_result.objective
         diagnostics["lrg_objective"] = lrg_result.objective
         diagnostics["lrg_dual_bound"] = lrg_result.dual_bound
-        diagnostics["lrg_duality_gap_pct"] = 100.0 * (lrg_result.dual_bound - lrg_result.objective) / max(1e-9, lrg_result.objective)
+        diagnostics["lrg_duality_gap_pct"] = (
+            100.0
+            * (lrg_result.dual_bound - lrg_result.objective)
+            / max(1e-9, lrg_result.objective)
+        )
         diagnostics["lrg_best_iteration"] = lrg_result.best_iteration
-        diagnostics["selection_method"] = method
-        diagnostics["lrg_availability"] = lrg_avail
-        diagnostics["hlp_availability"] = hlp_avail
+        diagnostics["num_candidates"] = len(candidates)
+        diagnostics["num_selected"] = len(selected)
     return selected
 
 
@@ -1078,13 +1070,7 @@ def compute_delivered_per_flow_srlg(
 ) -> Dict[Tuple[int, int], float]:
     """Compute delivered volume per flow for SRLG/IBF."""
     delivered = {}
-    edge_survival = {}
-    for edge, load in scenario_loads.items():
-        cap = topology.capacities.get(edge, float('inf'))
-        if load > cap and cap > 0:
-            edge_survival[edge] = cap / load
-        else:
-            edge_survival[edge] = 1.0
+    edge_survival = fluid_edge_survival(scenario_loads, topology.capacities)
     
     for (src, dst), volume in traffic.items():
         if volume <= 0:

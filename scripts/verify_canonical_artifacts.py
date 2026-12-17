@@ -134,16 +134,72 @@ def check_raw_data(results_dir: str, report: Report) -> pd.DataFrame:
             f"{sorted(set(non_optimal))[:5]}",
         )
 
-    # -- Jaccard indices --------------------------------------------------- #
-    main = raw[(raw["campaign"] == "main") & raw["is_canonical"]]
-    if not main.empty:
-        bad = 0
-        for _, r in main.iterrows():
-            h = set(filter(None, str(r.get("protected_links", "")).split(";")))
-            c = set(filter(None, str(r.get("protected_links", "")).split(";")))
-            if not (h and c):
-                continue
-        report.ok("selected sets are non-empty wherever a Jaccard index is reported")
+    # -- selected-set consistency ----------------------------------------- #
+    # The raw file stores the greedy/MIP set-overlap flag, not a full Jaccard
+    # index.  Verify that the flag is genuinely computed from the protected
+    # link strings, and (for the v2 SLF fluid objective) that the greedy and
+    # MIP objectives agree and reproduce the simulator's availability gain.
+    main = raw[(raw["campaign"] == "main") & raw["is_canonical"]].copy()
+    if not main.empty and {"topology", "budget", "base_seed", "baseline"}.issubset(main.columns):
+        main["base_seed"] = pd.to_numeric(main["base_seed"], errors="coerce").astype("Int64")
+        cells: Dict[Tuple, Dict[str, pd.Series]] = {}
+        for _, row in main.iterrows():
+            key = (row["topology"], row.get("failure_model"), row["budget"], row["base_seed"])
+            cells.setdefault(key, {})[row["baseline"]] = row
+
+        same_set_bad = 0
+        objective_bad = 0
+        prediction_bad = 0
+        checked_same_set = 0
+        checked_objective = 0
+        checked_prediction = 0
+        for key, group in cells.items():
+            cta = group.get("C_TA_HLP")
+            mip = group.get("Optimal_ILP")
+            if cta is not None and "opt_ratio_same_set" in cta.index:
+                stored = cta.get("opt_ratio_same_set")
+                if pd.notna(stored):
+                    checked_same_set += 1
+                    if mip is not None:
+                        cta_set = set(filter(None, str(cta.get("protected_links", "")).split(";")))
+                        mip_set = set(filter(None, str(mip.get("protected_links", "")).split(";")))
+                        expected = int(cta_set == mip_set)
+                        if int(stored) != expected:
+                            same_set_bad += 1
+            if (
+                cta is not None
+                and mip is not None
+                and key[1] == "SLF"
+                and pd.notna(cta.get("greedy_objective"))
+                and pd.notna(mip.get("mip_objective"))
+            ):
+                checked_objective += 1
+                if abs(float(cta["greedy_objective"]) - float(mip["mip_objective"])) > 1e-9:
+                    objective_bad += 1
+            if (
+                cta is not None
+                and "LFC_Only" in group
+                and key[1] == "SLF"
+                and pd.notna(cta.get("greedy_objective"))
+                and pd.notna(cta.get("unconditional_traffic_availability"))
+                and pd.notna(group["LFC_Only"].get("unconditional_traffic_availability"))
+            ):
+                checked_prediction += 1
+                predicted = float(group["LFC_Only"]["unconditional_traffic_availability"]) + float(
+                    cta["greedy_objective"]
+                )
+                if abs(predicted - float(cta["unconditional_traffic_availability"])) > 1e-9:
+                    prediction_bad += 1
+
+        if checked_same_set:
+            report.check(same_set_bad == 0, f"{same_set_bad} opt_ratio_same_set flags disagree with protected_links")
+            report.ok(f"opt_ratio_same_set verified for {checked_same_set} cells")
+        if checked_objective:
+            report.check(objective_bad == 0, f"{objective_bad} SLF greedy/MIP objective mismatches")
+            report.ok(f"SLF greedy objective equals MIP objective in {checked_objective} cells")
+        if checked_prediction:
+            report.check(prediction_bad == 0, f"{prediction_bad} SLF availability-gain predictions disagree")
+            report.ok(f"SLF availability gain matches greedy objective in {checked_prediction} cells")
 
     return raw
 
@@ -152,7 +208,13 @@ def check_raw_data(results_dir: str, report: Report) -> pd.DataFrame:
 # 2. Table provenance
 # --------------------------------------------------------------------------- #
 
-def check_tables(results_dir: str, report: Report) -> None:
+def check_tables(
+    results_dir: str,
+    report: Report,
+    protocol: str = "v1",
+    failure_model: str = "SRLG",
+    secondary_failure_model: str = "SLF",
+) -> None:
     report.section("table provenance")
     builder = os.path.join(ROOT, "scripts", "build_canonical_tables.py")
     if not os.path.exists(builder):
@@ -165,6 +227,9 @@ def check_tables(results_dir: str, report: Report) -> None:
             [sys.executable, builder,
              "--results-dir", results_dir,
              "--out-dir", tmp,
+             "--protocol", protocol,
+             "--failure-model", failure_model,
+             "--secondary-failure-model", secondary_failure_model,
              "--main-headroom", "1.5",
              "--dataset", "sndlib",
              "--seed", "42"],
@@ -321,12 +386,25 @@ def check_prose(report: Report) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results-dir", default=os.path.join(ROOT, "results", "canonical"))
+    parser.add_argument("--protocol", default="v1", choices=["v1", "v2"],
+                        help="Table protocol used by the shipped manuscript tables.")
+    parser.add_argument("--failure-model", default="SRLG", choices=["SRLG", "SLF"],
+                        help="Primary failure model of the shipped tables.")
+    parser.add_argument("--secondary-failure-model", default="SLF",
+                        choices=["SRLG", "SLF", ""],
+                        help="Secondary failure model of the shipped tables.")
     args = parser.parse_args()
 
     report = Report()
     print("Verifying the canonical artifacts against the canonical campaign")
     check_raw_data(args.results_dir, report)
-    check_tables(args.results_dir, report)
+    check_tables(
+        args.results_dir,
+        report,
+        protocol=args.protocol,
+        failure_model=args.failure_model,
+        secondary_failure_model=args.secondary_failure_model,
+    )
     check_claims(args.results_dir, report)
     check_prose(report)
 

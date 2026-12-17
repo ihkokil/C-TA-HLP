@@ -1,21 +1,32 @@
 {
-  "format_version": 1,
-  "preregistration_version": "1.0",
-  "frozen_at": "2026-12-11T08:32:00+06:00",
-  "results_code_hash": "f5930d680e5b304dfcc965c1a2d5dff3644bcdf5dcd80c8efdd0c75697d9e2b1",
-  "reporting_code_hash": "a212ac1aa1c0bc533333356c504a2162c724a63573bfdf28aec38d664b27f5c0",
-  "seed_set_id": "exploratory-v1",
-  "seed_set_seeds": [42, 43, 44, 45, 46],
-  "confirmatory_seed_set_id": "confirmatory-v1",
-  "confirmatory_seed_set_seeds": [100, 101, 102, 103, 104],
+  "format_version": 2,
+  "preregistration_version": "2.0",
+  "frozen_at": "2026-12-17T18:20:00+06:00",
+  "freeze_status": "draft_pending_user_approval_and_commit",
+  "results_code_hash": "a6a1edc110625977b37d14bec51c066750c4e31c3afbeed6337d6beec7e9180e",
+  "reporting_code_hash": "ccfcc4102445dfbc62e42bd922ba81a9fd07fb3c50b2c3960b7a80dd6b943727",
+  "inspected_seed_sets": {
+    "exploratory-v1": {
+      "seeds": [42, 43, 44, 45, 46],
+      "status": "inspected_exploratory",
+      "eligible_as_confirmatory": false
+    },
+    "confirmatory-v1": {
+      "seeds": [100, 101, 102, 103, 104],
+      "status": "inspected_exploratory",
+      "eligible_as_confirmatory": false
+    }
+  },
+  "confirmatory_seed_set_id": "confirmatory-v2",
+  "confirmatory_seed_set_seeds": [73001, 73002, 73003, 73004, 73005],
   "cells": {
     "topologies": ["abilene", "geant", "germany50", "nobel-eu"],
     "budgets": [2, 4, 6, 8],
     "failure_models": ["SLF", "SRLG"],
-    "canonical_seeds": [42, 43, 44, 45, 46],
+    "primary_failure_model": "SLF",
     "headroom_factor": 1.5,
     "dataset": "sndlib",
-    "estimands": ["unconditional", "conditional"],
+    "estimands": ["unconditional"],
     "baselines": ["LFC_Only", "Random", "HLP_2020", "Max_Traffic", "Max_Traffic_Cap", "C_TA_HLP", "Optimal_ILP"],
     "n_perturbations": 20,
     "perturbation_std": 0.20,
@@ -23,44 +34,53 @@
     "stress_topologies": ["ring20", "ring30", "grid5x5"]
   },
   "statistical_protocol": {
-    "primary_hypothesis": "H1: C-TA-HLP improves unconditional traffic availability over HLP_2020 on SNDlib under SLF",
-    "test": "paired two-sided t-test",
+    "primary_hypothesis": "H1: C-TA-HLP v2 improves unconditional traffic availability over HLP_2020 in at least one frozen SLF cell after Bonferroni correction",
+    "h1_test": "paired two-sided t-test over the five confirmatory base seeds",
+    "h2_test": "pointwise non-inferiority in every frozen SLF cell and seed; one-sided paired t-test reported but not used for support",
+    "h3_test": "exact fluid top-B objective equals exact MIP objective in every frozen SLF cell",
     "alpha": 0.05,
     "family": "4 topologies x 4 budgets = 16 comparisons per failure model",
     "corrections": ["Bonferroni", "Holm", "Benjamini-Hochberg"],
     "effect_size": "Cohen's d (paired)",
     "non_inferiority_margin": 0.001,
-    "non_inferiority_test": "one-sided paired t-test, H0: delta <= -0.001"
+    "h3_opt_ratio_threshold": 99.999,
+    "objective_consistency_tolerance": 1e-9
+  },
+  "selection_algorithm": {
+    "name": "fluid_top_b",
+    "objective": "exact fluid marginal gain in unconditional traffic availability",
+    "feasible_region": "budget-only (sum x_e <= B)",
+    "hard_capacity_prefilter": false,
+    "tie_breaking": "key_link identifier ascending",
+    "optimal_ilp": "exact 0-1 MIP over the same objective and budget-only region, mip_rel_gap=0"
   },
   "exclusions": {
+    "srlg_ibf_primary_hypotheses": true,
     "srlg_synthetic_topologies": ["ring20", "ring30", "grid5x5"],
     "headroom_sweep": [1.1, 1.25, 2.0],
     "max_traffic_cap": true,
-    "conditional_estimand": true
+    "conditional_estimand": true,
+    "inspected_seed_sets": ["exploratory-v1", "confirmatory-v1"]
   },
   "analysis_pipeline": {
-    "canonical_campaign": "4 topologies x 4 budgets x 5 seeds x 2 failure models x 7 baselines = 1120 cells",
-    "traffic_uncertainty": "20 perturbed matrices x 4 topologies x 4 budgets x 3 baselines = 1920 cells",
-    "headroom_sweep": "4 headroom factors x 4 topologies x 4 budgets x 4 baselines x 2 failure models = 512 cells",
-    "stress_test": "3 synthetic topologies x 4 headroom factors x 4 budgets = 48 cells",
+    "canonical_campaign": "4 topologies x 4 budgets x 5 confirmatory seeds x 2 failure models x 7 baselines",
+    "traffic_uncertainty": "20 perturbed matrices x 4 topologies x 4 budgets x 3 baselines",
+    "headroom_sweep": "4 headroom factors x 4 topologies x 4 budgets x 4 baselines x 2 failure models",
+    "stress_test": "3 synthetic topologies x 4 headroom factors x 4 budgets",
     "statistics": "paired t-test, Wilcoxon, Cohen's d, Bonferroni/Holm/BH corrections",
-    "mechanism_diagnostics": "Phi statistics, candidate rejection counts, optimality ratios"
+    "mechanism_diagnostics": "candidate pool, fluid gains, selected-set diagnostics"
   },
   "crn_seed": 12345,
   "n_perturbations": 20,
   "perturbation_std": 0.20,
   "headroom_factors": [1.1, 1.25, 1.5, 2.0],
   "stress_topologies": ["ring20", "ring30", "grid5x5"],
-  "canonical_seeds": [42, 43, 44, 45, 46],
   "headroom_factor": 1.5,
   "dataset": "sndlib",
-  "estimands": ["unconditional", "conditional"],
+  "estimands": ["unconditional"],
   "baselines": ["LFC_Only", "Random", "HLP_2020", "Max_Traffic", "Max_Traffic_Cap", "C_TA_HLP", "Optimal_ILP"],
   "topologies": ["abilene", "geant", "germany50", "nobel-eu"],
   "budgets": [2, 4, 6, 8],
   "failure_models": ["SLF", "SRLG"],
-  "n_perturbations": 20,
-  "perturbation_std": 0.20,
-  "headroom_factors": [1.1, 1.25, 1.5, 2.0],
-  "stress_topologies": ["ring20", "ring30", "grid5x5"]
+  "primary_failure_model": "SLF"
 }

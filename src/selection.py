@@ -1,99 +1,55 @@
 """Unified key-link selection core for C-TA-HLP.
 
-This module is the **single** implementation of the protection-link selection
-problem used by every entry point of the repository:
+This module contains the selection algorithms used by the SLF evaluator, the
+SRLG/IBF evaluator and the protection adapters.  It has two layers:
 
-* the SLF evaluator (``src/evaluator.py``),
-* the SRLG/IBF evaluator (``src/evaluator_srlg.py``),
-* the MNP-e + protection pipeline (``src/protection.py``).
+v2 SLF fluid objective (primary)
+--------------------------------
+Under the single-link-failure model each candidate activates in exactly one
+failure scenario and cannot change the forwarding of any other scenario.
+The simulator's unconditional traffic availability is therefore *additive*
+over candidates::
 
-Problem
--------
+    T_A(S) = T_A(empty) + sum_{e in S} delta_e
+
+where ``delta_e`` is the exact fluid marginal gain computed by
+:func:`src.evaluator.compute_slf_fluid_marginal_gains`.  The v2 selectors
+:func:`fluid_top_b_select` and :func:`fluid_mip_select` maximise
+
+    W(x) = sum_e delta_e x_e
+
+over the **budget-only** region ``sum_e x_e <= B``.  There is no hard
+per-candidate capacity pre-filter: the fluid objective already prices the
+congestion induced by a repair path, and the v1 hard filter was the root
+cause of the published H2 failure.  Because the objective is modular, the
+deterministic top-B greedy is globally optimal and attains the exact MIP
+objective.
+
+Legacy capacity-aware core (SRLG/IBF and ablations)
+---------------------------------------------------
 Decision variables are **key links**, not tunnels: ``x_e in {0,1}`` for every
-key link ``e = (v, d)`` (a destination ``d`` that node ``v`` can only reach
-through a single next hop).  This matches Eq.~(4) and Eq.~(10) of the
-manuscript: the budget counts *protected key links*, not installed paths.
+key link ``e = (v, d)``.  Each key link owns one *repair variant* per failure
+scenario it is exposed to.  A variant stores the scenario-conditional repair
+path, the flows it rescues, and the volume those flows add to every link of
+the repair path (the *detour shift*).
 
-Each key link owns one *repair variant* per failure scenario it is exposed
-to.  A variant stores
-
-* the scenario-conditional repair path,
-* the set of flows it actually rescues (flows whose failure-detecting node
-  is the key link's FDN and whose primary path intersects the scenario),
-* the volume those flows add to every link of the repair path (the *detour
-  shift*).
-
-Objective (identical for the greedy, LRG, and the MIP)::
+The legacy objective is the expected rescued traffic::
 
     W(x) = sum_e w_e x_e
     w_e  = sum_j q_j * A(P_repair(e,j)) * sum_{(s,d) in F(e,j)} T(s,d)
 
-``W`` is the expected rescued traffic: the probability that scenario ``j``
-occurs, times the availability of the repair path, times the demand volume
-that the repair path carries.
+with per-scenario capacity constraints::
 
-Feasibility (identical for the greedy and for the MIP)::
+    L_j(k) + sum_{e in K_j} shift_{e,j}(k) * x_e <= C_k
 
-    for every scenario j and every link k:
-        L_j(k) + sum_{e in K_j} shift_{e,j}(k) * x_e <= C_k
-
-``L_j(k)`` is the load link ``k`` carries in scenario ``j`` **without any
-backup tunnel** (the LFC-only state), and ``shift_{e,j}(k)`` is the load
-increment that protecting key link ``e`` adds to link ``k`` in that
-scenario.  Both are computed with the simulator's own forwarding logic, so
-the left-hand side is exactly the load the simulator measures for the
-selected set: the constraint is a model of the simulator, not an
-approximation of it.
-
-``K_j`` is the set of key links owning a variant for scenario ``j``.  When
-scenario ``j`` occurs all of its repair paths are active simultaneously and
-carry their **full** shifted volume, which is the per-scenario formulation
-of the manuscript.
-
-Because the greedy maintains the *same* feasibility constraints and returns a
-feasible solution of the *same* objective, the optimality ratio
-
-    Opt-Ratio = 100 * W(greedy) / W(MIP)
-
-is a valid upper-bound ratio (never above 100 %) that drops strictly below
-100 % whenever the greedy's myopic choice is suboptimal.  It is not a
-tautology: greedy and MIP optimise the same objective over the same feasible
-region, but the greedy commits to its highest-weight candidate before seeing
-the conflicts that remain.
+The legacy greedy, Lagrangian-Regularized Greedy (LRG) and MIP share this
+objective and feasible region.  They are retained for the exploratory
+SRLG/IBF extension and for published ablations, but they are **not** used by
+the v2 SLF C-TA-HLP or Optimal-ILP rows.
 
 The *fluid* delivered fraction of a variant -- the fraction of the rerouted
 traffic that survives proportional capacity derating -- is reported by
-:func:`variant_delivered_fraction`.  It is the quantity the simulator
-measures per flow, so it is the honest diagnostic of how close a selection
-runs to its capacity constraints.
-
-Lagrangian-Regularized Greedy (LRG)
------------------------------------
-The hard per-scenario capacity constraints can be overly conservative:
-rejecting a candidate whose detour *slightly* overloads a link may sacrifice
-substantial traffic gain for negligible simulator drop.  LRG addresses this
-via **Lagrangian relaxation** of the capacity constraints.
-
-Lagrangian dual of the 0-1 MKP with coupled constraints::
-
-    L(λ) = max_{x∈{0,1}^n, Σx≤B} Σ_e w_e x_e
-                - Σ_{j,k} λ_{j,k} (L_j(k) + Σ_e shift_{e,j}(k) x_e - C_k)
-         = Σ_{j,k} λ_{j,k} (C_k - L_j(k))
-           + max_{x∈{0,1}^n, Σx≤B} Σ_e (w_e - Σ_{j,k} λ_{j,k} shift_{e,j}(k)) x_e
-
-The inner maximization is a **greedy selection with modified weights**:
-    w'_e(λ) = w_e - Σ_{j,k} λ_{j,k} shift_{e,j}(k)
-
-LRG iteratively:
-1. Computes modified weights w'_e(λ) for current multipliers λ
-2. Runs greedy selection with w'_e(λ) (ignoring hard feasibility)
-3. Evaluates the true primal objective W(x) of the selection
-4. Updates λ via subgradient ascent on the dual function
-5. Tracks the best feasible primal solution found
-
-The dual provides a **provable upper bound** on the optimal primal value.
-For the uncapacitated case, the dual gap is zero (modular → greedy optimal).
-For the capacitated case, the duality gap quantifies the cost of coupling.
+:func:`variant_delivered_fraction`.
 """
 from __future__ import annotations
 
@@ -927,3 +883,160 @@ def objective_of(selected: Iterable[Edge], candidates: Sequence[SelectionCandida
     """``W(S)`` -- expected rescued traffic of a selection."""
     chosen = set(selected)
     return float(sum(c.weight for c in candidates if c.key_link in chosen))
+
+
+# --------------------------------------------------------------------------- #
+# v2 fluid-objective selectors (SLF)
+# --------------------------------------------------------------------------- #
+#
+# Under the single-link-failure model each candidate activates in exactly one
+# failure scenario and cannot change the forwarding of any other scenario.
+# The simulator's unconditional traffic availability is therefore *additive*
+# over candidates:
+#
+#     T_A(S) = T_A(empty) + sum_{e in S} delta_e
+#
+# where ``delta_e`` is the exact fluid marginal gain computed by
+# :func:`src.evaluator.compute_slf_fluid_marginal_gains`.  The v2 selectors
+# maximise ``W(x) = sum_e delta_e x_e`` over the **budget-only** region
+# ``sum_e x_e <= B``.  There is deliberately no hard per-candidate capacity
+# pre-filter: the fluid objective already prices the congestion that a
+# repair path induces, and rejecting a candidate because its isolated detour
+# crosses a capacity threshold was the root cause of the v1 H2 failure.
+#
+# The legacy capacity-aware functions above are retained for the SRLG/IBF
+# extension and for the published ablations; they are *not* used by the v2
+# SLF C-TA-HLP or Optimal-ILP rows.
+
+
+def fluid_top_b_select(
+    candidates: Sequence[SelectionCandidate],
+    budget: int,
+    capacities: Optional[Dict[Edge, float]] = None,
+    baseline_loads: Optional[Dict[Edge, float]] = None,
+    scenario_baselines: Optional[Dict[int, Dict[Edge, float]]] = None,
+) -> GreedyResult:
+    """Deterministic top-B selection by exact fluid marginal gain.
+
+    Only candidates with a **strictly positive** gain are eligible: a
+    candidate with ``delta_e <= 0`` cannot improve the objective and is never
+    installed, even when the budget is not exhausted.  Ties are broken by the
+    key-link identifier, so the result is reproducible byte-for-byte.
+
+    Because the SLF objective is modular and the feasible region is a
+    cardinality constraint, this greedy is globally optimal; the exact MIP of
+    :func:`fluid_mip_select` attains the same objective value.
+    """
+    usable = [c for c in candidates if c.weight > 0.0]
+    usable.sort(key=lambda c: (-c.weight, c.key_link))
+    if budget <= 0 or not usable:
+        return GreedyResult(selected=set(), objective=0.0)
+
+    selected: Set[Edge] = set()
+    trace: List[Dict[str, float]] = []
+    phi: Dict[Edge, float] = {}
+    for candidate in usable[:budget]:
+        selected.add(candidate.key_link)
+        # ``phi`` is reported for diagnostics only.  The v2 selector does not
+        # enforce a capacity constraint, so the isolated fluid delivered
+        # fraction is computed against the failure-conditional baseline load
+        # without any accumulated detour load from other selected candidates.
+        phi[candidate.key_link] = min(
+            (
+                variant_delivered_fraction(
+                    variant,
+                    capacities or {},
+                    (scenario_baselines or {}).get(
+                        variant.scenario_id, baseline_loads or {}
+                    ),
+                )
+                for variant in candidate.variants
+            ),
+            default=1.0,
+        )
+        trace.append(
+            {
+                "key_link_v": float(candidate.key_link[0]),
+                "key_link_d": float(candidate.key_link[1]),
+                "weight": float(candidate.weight),
+                "phi": float(phi[candidate.key_link]),
+            }
+        )
+
+    objective = float(sum(c.weight for c in usable if c.key_link in selected))
+    return GreedyResult(selected=selected, objective=objective, trace=trace, phi=phi)
+
+
+def fluid_mip_select(
+    candidates: Sequence[SelectionCandidate],
+    budget: int,
+    time_limit: Optional[float] = None,
+) -> MipResult:
+    """Exact 0-1 MIP over the budget-only fluid-objective region.
+
+    Maximises ``W(x) = sum_e delta_e x_e`` subject only to
+    ``sum_e x_e <= B`` and ``x_e in {0,1}``.  The solver runs with
+    ``mip_rel_gap = 0``; if optimality cannot be proven the call raises
+    :class:`MipSolveError` instead of silently returning a heuristic.
+    """
+    usable = [c for c in candidates if c.weight > 0.0]
+    usable.sort(key=lambda c: c.key_link)
+    if budget <= 0 or not usable:
+        return MipResult(
+            selected=set(),
+            objective=0.0,
+            status=0,
+            message="empty problem",
+            mip_gap=0.0,
+            n_rows=0,
+            n_cols=0,
+        )
+
+    try:
+        from scipy.optimize import Bounds, LinearConstraint, milp
+    except ImportError as exc:  # pragma: no cover - scipy is a hard dependency
+        raise MipSolveError("SciPy is required for the exact MIP") from exc
+
+    n_k = len(usable)
+    target_budget = min(n_k, budget)
+    gains = np.array([c.weight for c in usable], dtype=float)
+
+    budget_row = np.ones(n_k)
+    A = budget_row.reshape(1, -1)
+    ub = np.array([float(target_budget)], dtype=float)
+    lb = np.zeros(1)
+
+    options = {"mip_rel_gap": 0.0}
+    if time_limit is not None:
+        options["time_limit"] = float(time_limit)
+
+    t0 = time.perf_counter()
+    res = milp(
+        c=-gains,
+        integrality=np.ones(n_k),
+        bounds=Bounds(0, 1),
+        constraints=LinearConstraint(A, lb, ub),
+        options=options,
+    )
+    elapsed = time.perf_counter() - t0
+
+    if not res.success or res.x is None:
+        raise MipSolveError(
+            f"MIP did not solve to proven optimality (status={res.status}, "
+            f"message={res.message})"
+        )
+
+    selected = {usable[i].key_link for i in range(n_k) if res.x[i] > 0.5}
+    objective = float(sum(c.weight for c in usable if c.key_link in selected))
+    gap = float(getattr(res, "mip_gap", 0.0) or 0.0)
+
+    return MipResult(
+        selected=selected,
+        objective=objective,
+        status=int(res.status),
+        message=str(res.message),
+        mip_gap=gap,
+        n_rows=int(A.shape[0]),
+        n_cols=int(n_k),
+        solve_time_s=elapsed,
+    )

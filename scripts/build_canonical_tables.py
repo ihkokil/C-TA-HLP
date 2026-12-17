@@ -297,7 +297,7 @@ def build_key_link_table(
 
 
 def build_baseline_table(raw: pd.DataFrame, path: str, failure_model: str,
-                         label_suffix: str = "") -> None:
+                         label_suffix: str = "", protocol: str = "v1") -> None:
     """Multi-baseline comparison, averaged over the canonical base seeds."""
     main = raw[
         (raw["campaign"] == "main")
@@ -313,6 +313,35 @@ def build_baseline_table(raw: pd.DataFrame, path: str, failure_model: str,
         ("C_TA_HLP", "C-TA-HLP (Ours)"),
         ("Optimal_ILP", "Optimal-ILP"),
     ]
+    if protocol == "v2":
+        method_note = (
+            r"C-TA-HLP v2 selects the $B$ candidates with the largest strictly positive"
+            r" exact fluid marginal gains in unconditional $T_A$; no hard per-candidate"
+            r" capacity prefilter is applied. Under SLF the fluid objective is additive,"
+            r" so the same top-$B$ rule is globally optimal and attains the exact MIP"
+            r" objective. Under SRLG the fluid objective is non-additive, so the SRLG"
+            r" row is an exploratory capacity-aware heuristic and is excluded from the"
+            r" primary hypotheses."
+            if failure_model == "SLF" else
+            r"The SRLG row is an **exploratory** capacity-aware heuristic: the v2 fluid"
+            r" objective is non-additive under correlated failures, so no optimality or"
+            r" primary-hypothesis claim is made for SRLG."
+        )
+        ratio_note = (
+            r"The optimality ratio is $100\,W(\mathrm{greedy})/W(\mathrm{MIP})$ over the"
+            r" same fluid objective and the same budget-only feasible region."
+            if failure_model == "SLF" else
+            r"The SRLG optimality ratio compares the exploratory heuristic with the"
+            r" legacy capacitated MIP surrogate and is reported for completeness only."
+        )
+    else:
+        method_note = r""
+        ratio_note = (
+            r"The optimality ratio is $100\,W(\mathrm{greedy})/W(\mathrm{MIP})$ over a"
+            r" common objective and a common per-scenario feasible region, so it is"
+            r" bounded above by $100\%$; a value of $100\%$ means the greedy found an"
+            r" optimal set."
+        )
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
@@ -321,13 +350,10 @@ def build_baseline_table(raw: pd.DataFrame, path: str, failure_model: str,
         r" demand-weighted fraction of traffic delivered ($T_A$). The last two columns"
         r" give the optimality ratio of the C-TA-HLP greedy over the exact 0-1 MIP and"
         r" the average number of protected key links that HLP (2020) and C-TA-HLP"
-        r" actually install. The optimality ratio is"
-        r" $100\,W(\mathrm{greedy})/W(\mathrm{MIP})$ over a common objective and a"
-        r" common per-scenario feasible region, so it is bounded above by $100\%$; a"
-        r" value of $100\%$ means the greedy found an optimal set. ``n/a'' marks cells"
-        r" with no feasible candidate. The evaluation is exact -- every failure"
-        r" scenario is enumerated -- so the spread over seeds comes only from the"
-        r" per-link failure-probability draw.}",
+        r" actually install." + (" " + method_note if method_note else "") + " " + ratio_note +
+        r" ``n/a'' marks cells with no feasible candidate. The evaluation is exact --"
+        r" every failure scenario is enumerated -- so the spread over seeds comes only"
+        r" from the per-link failure-probability draw.}",
         r"\label{tab:baseline_comparison" + label_suffix + r"}",
         r"\footnotesize",
         r"\setlength{\tabcolsep}{2.6pt}",
@@ -378,7 +404,7 @@ def build_baseline_table(raw: pd.DataFrame, path: str, failure_model: str,
 
 
 def build_congestion_table(raw: pd.DataFrame, path: str, failure_model: str,
-                           label_suffix: str = "") -> None:
+                           label_suffix: str = "", protocol: str = "v1") -> None:
     """Peak link utilisation per method -- the cost of the capacity constraint."""
     main = raw[
         (raw["campaign"] == "main")
@@ -394,6 +420,22 @@ def build_congestion_table(raw: pd.DataFrame, path: str, failure_model: str,
         ("C_TA_HLP", "C-TA-HLP (Ours)"),
         ("Optimal_ILP", "Optimal-ILP"),
     ]
+    if protocol == "v2":
+        capacity_note = (
+            r"C-TA-HLP v2 does **not** enforce a hard capacity prefilter: the fluid"
+            r" objective prices the congestion induced by a repair path, so a selected"
+            r" repair may still push a link above its provisioned capacity and the"
+            r" simulator's fluid model then drops the excess proportionally."
+            if failure_model == "SLF" else
+            r"The SRLG heuristic uses the legacy capacity-aware surrogate; this row is"
+            r" exploratory and is not part of the primary hypotheses."
+        )
+    else:
+        capacity_note = (
+            r"The capacity-constrained methods (C-TA-HLP, Optimal-ILP and"
+            r" Max-Traffic-Cap) may only install repairs that keep every scenario below"
+            r" capacity; the traffic-oblivious and capacity-blind methods may not."
+        )
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
@@ -401,9 +443,7 @@ def build_congestion_table(raw: pd.DataFrame, path: str, failure_model: str,
         r" failure model, averaged over the canonical base seeds. A value above $1$"
         r" means that some link of some failure scenario carries more traffic than its"
         r" provisioned capacity, so the simulator's fluid congestion model drops the"
-        r" excess. The capacity-constrained methods (C-TA-HLP, Optimal-ILP and"
-        r" Max-Traffic-Cap) may only install repairs that keep every scenario below"
-        r" capacity; the traffic-oblivious and capacity-blind methods may not. The"
+        r" excess. " + capacity_note + " The"
         r" LFC-Only row is the congestion that the network suffers with no repair"
         r" tunnel at all, and is the reference for how much congestion the protection"
         r" itself removes.}",
@@ -606,20 +646,31 @@ def build_headroom_table(raw: pd.DataFrame, path: str, failure_model: str) -> No
     write_table(path, "\n".join(lines))
 
 
-def build_coupling_stress_table(stress: pd.DataFrame, path: str) -> None:
+def build_coupling_stress_table(stress: pd.DataFrame, path: str, protocol: str = "v1") -> None:
     """Greedy vs exact MIP on the synthetic coupling-stress topologies."""
     if stress is None or stress.empty:
         return
     df = stress.copy()
+    if protocol == "v2":
+        scope_note = (
+            r"This stress test uses the **exploratory** SRLG capacity-aware heuristic"
+            r" and the legacy capacitated MIP surrogate. It is reported to characterise"
+            r" the heuristic where correlated failures bind, but it is excluded from"
+            r" the primary SLF hypotheses and makes no v2 fluid-optimality claim."
+        )
+    else:
+        scope_note = (
+            r"The four SNDlib backbones are meshed: when a conduit fails the repair"
+            r" paths find a wide bypass, so several protected key links can usually be"
+            r" repaired at the same time and the greedy attains the MIP optimum in every"
+            r" cell. The synthetic ring and grid graphs of Table~\ref{tab:topos} have a"
+            r" deliberately narrow bypass structure."
+        )
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
         r"\caption{Approximation quality of the C-TA-HLP greedy where the per-scenario"
-        r" capacity coupling actually binds. The four SNDlib backbones are meshed:"
-        r" when a conduit fails the repair paths find a wide bypass, so several"
-        r" protected key links can usually be repaired at the same time and the greedy"
-        r" attains the MIP optimum in every cell. The synthetic ring and grid graphs"
-        r" of Table~\ref{tab:topos} have a deliberately narrow bypass structure. The"
+        r" capacity coupling actually binds. " + scope_note + " The"
         r" optimality ratio is $100\,W(\mathrm{greedy})/W(\mathrm{MIP})$ over a common"
         r" objective and a common per-scenario feasible region; values below $100\%$"
         r" are the genuine approximation gap of the greedy, and the MIP gap is $0$"
@@ -728,6 +779,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results-dir", default=os.path.join(ROOT, "results", "canonical"))
     parser.add_argument("--out-dir", default=os.path.join(ROOT, "submission", "manuscript", "generated"))
+    parser.add_argument("--protocol", default="v1", choices=["v1", "v2"],
+                        help="v1 reproduces the historical capacity-aware captions; "
+                             "v2 uses the fluid-objective captions and treats SRLG as "
+                             "exploratory.")
     parser.add_argument("--failure-model", default="SRLG",
                         choices=["SRLG", "SLF"])
     parser.add_argument("--secondary-failure-model", default="SLF",
@@ -763,10 +818,12 @@ def main() -> int:
         facts, raw, os.path.join(args.out_dir, "key_link_table.tex"), args.failure_model
     )
     build_baseline_table(
-        raw, os.path.join(args.out_dir, "baseline_results_table.tex"), args.failure_model
+        raw, os.path.join(args.out_dir, "baseline_results_table.tex"), args.failure_model,
+        protocol=args.protocol,
     )
     build_congestion_table(
-        raw, os.path.join(args.out_dir, "congestion_results_table.tex"), args.failure_model
+        raw, os.path.join(args.out_dir, "congestion_results_table.tex"), args.failure_model,
+        protocol=args.protocol,
     )
     if args.secondary_failure_model:
         build_baseline_table(
@@ -774,6 +831,7 @@ def main() -> int:
             os.path.join(args.out_dir, "baseline_results_slf_table.tex"),
             args.secondary_failure_model,
             label_suffix="_slf",
+            protocol=args.protocol,
         )
     if not stats.empty:
         build_statistical_table(
@@ -789,7 +847,10 @@ def main() -> int:
         raw, os.path.join(args.out_dir, "headroom_results_table.tex"), args.failure_model
     )
     if not stress.empty:
-        build_coupling_stress_table(stress, os.path.join(args.out_dir, "coupling_stress_table.tex"))
+        build_coupling_stress_table(
+            stress, os.path.join(args.out_dir, "coupling_stress_table.tex"),
+            protocol=args.protocol,
+        )
     build_set_overlap_table(
         raw, os.path.join(args.out_dir, "set_overlap_table.tex"), args.failure_model
     )
@@ -798,6 +859,7 @@ def main() -> int:
     provenance = {
         "results_dir": os.path.relpath(args.results_dir, ROOT),
         "raw_results_sha": None,
+        "protocol": args.protocol,
         "failure_model": args.failure_model,
         "main_headroom": args.main_headroom,
         "dataset": args.dataset,

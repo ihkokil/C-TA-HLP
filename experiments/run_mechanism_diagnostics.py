@@ -50,40 +50,38 @@ from src.evaluator_srlg import (  # noqa: E402
     generate_synthetic_srlgs,
     to_selection_candidates_srlg,
 )
-from src.selection import greedy_select, variant_delivered_fraction  # noqa: E402
+from src.selection import fluid_top_b_select, greedy_select, variant_delivered_fraction  # noqa: E402
 from src.utils import ensure_dir, get_logger, stable_seed  # noqa: E402
-from experiments.cli_support import add_execution_arguments, select_topologies  # noqa: E402
+from experiments.cli_support import add_execution_arguments, require_ci_execution, select_topologies  # noqa: E402
 
 log = get_logger("mechanism_diagnostics")
 
 
-def diagnostics_for(topology, budget: int, candidates) -> Dict[str, float]:
-    """Run the greedy and summarise the state of the capacity mechanism.
+def diagnostics_for(topology, budget: int, candidates, failure_model: str) -> Dict[str, float]:
+    """Run the applicable selector and summarise the capacity mechanism.
 
-    The *selected* variants always have a delivered fraction of exactly
-    ``1``: the greedy only commits to a candidate whose repair path keeps
-    every scenario within capacity.  The interesting quantity is therefore
-    not the fraction of the selected set but the number of candidates the
-    capacity constraints **reject**, and the delivered fraction those
-    rejected candidates would have had.  We report
-
-    * ``phi_min_all``: the smallest fluid delivered fraction over all
-      candidates, evaluated in isolation against the LFC-only baseline;
-    * ``num_candidates_below_one``: how many candidates would have been
-      partially delivered if they had been installed;
-    * ``num_rejected_jointly``: how many *not selected* candidates would
-      have become congested once the greedy's own selection is on the
-      links -- this is the per-scenario coupling that the joint constraint
-      exists for.
+    Under SLF the v2 selector is the deterministic fluid top-B rule; it does
+    **not** enforce a hard capacity prefilter, so the rejected-candidate
+    counters describe the legacy hard-feasibility model only.  Under SRLG the
+    exploratory capacity-aware greedy is used.
     """
-    result = greedy_select(
-        candidates,
-        budget,
-        topology.capacities,
-        topology.baseline_loads,
-        topology.traffic,
-        topology.scenario_baselines,
-    )
+    if failure_model == "SLF":
+        result = fluid_top_b_select(
+            candidates,
+            budget,
+            capacities=topology.capacities,
+            baseline_loads=topology.baseline_loads,
+            scenario_baselines=topology.scenario_baselines,
+        )
+    else:
+        result = greedy_select(
+            candidates,
+            budget,
+            topology.capacities,
+            topology.baseline_loads,
+            topology.traffic,
+            topology.scenario_baselines,
+        )
     phis = [p for p in result.phi.values() if p is not None]
     congested = [p for p in phis if p < 1.0 - 1e-12]
 
@@ -164,6 +162,7 @@ def main() -> int:
                         default=os.path.join(ROOT, "results", "canonical"))
     add_execution_arguments(parser)
     args = parser.parse_args()
+    require_ci_execution("experiments.run_mechanism_diagnostics")
 
     if args.mode == "smoke":
         if args.cell_selector is None and args.shard is None:
@@ -199,7 +198,7 @@ def main() -> int:
                     row = {"topology": name, "failure_model": failure_model,
                            "budget": budget, "base_seed": base_seed,
                            "headroom_factor": args.headroom_factor}
-                    row.update(diagnostics_for(topo, budget, candidates))
+                    row.update(diagnostics_for(topo, budget, candidates, failure_model))
                     rows.append(row)
             log.info("Finished %s (seed %d)", name, base_seed)
 

@@ -1,27 +1,29 @@
 """Unified Evaluator for C-TA-HLP with Exact SLF Model.
 
-This module implements the complete simulation pipeline as specified in the
-design document. It enforces a single, consistent failure model (SLF = 
-Single-Link Failure) across all components:
+This module implements the complete simulation pipeline and the v2
+fluid-objective selection layer.  It enforces a single, consistent failure
+model (SLF = Single-Link Failure) across all components:
 
-- Mathematical formulation (modularity, MIP)
-- Candidate tunnel definition
-- Per-scenario capacity constraints
-- Forwarding decision logic
-- Capacity enforcement (fluid proportional)
-- Estimands (unconditional, conditional single-failure)
+- Exact SLF scenario enumeration and LFC forwarding logic
+- Fluid proportional capacity enforcement
+- Exact per-candidate fluid marginal gains in unconditional T_A
+- Unconditional and conditional estimands
 
-All baselines and the proposed method use the SAME model, making results
-comparable and reproducible.
-
-Key design decisions (per formulation rederivation):
+Key design decisions (v2):
 1. SLF model: Ω = {∅} ∪ {{e} : e ∈ E} with P(∅) = 1 - Σ p_e, P({e}) = p_e
 2. Key link = (v, d) where |N_v(d)| == 1 (node v, destination d)
 3. Candidate tunnel τ = (v, d) protecting key link for destination d at FDN v
-4. In SLF, different tunnels activate in MUTUALLY EXCLUSIVE scenarios → no cross-tunnel capacity coupling
-5. Capacity feasibility is per-tunnel binary filter: L₀(k) + shift_τ(k, {e}) ≤ C_k for all k ∈ P_repair(τ)
-6. Congestion penalty Φ(e) is NOT NEEDED for SLF — feasibility is binary
-7. Greedy selection of top-B feasible tunnels by w_τ = p_e Σ T(s,d) is GLOBALLY OPTIMAL
+4. In SLF, different candidates activate in MUTUALLY EXCLUSIVE scenarios, so
+   unconditional traffic availability is additive over selected candidates.
+5. The candidate weight is the exact fluid marginal gain
+   ``delta_e = T_A({e}) - T_A(empty)`` computed with the simulator's own
+   forwarding and fluid bottleneck model (see
+   :func:`compute_slf_fluid_marginal_gains`).
+6. C-TA-HLP selects the B candidates with the largest strictly positive
+   fluid gains; this is globally optimal over the budget-only region and
+   attains the exact MIP objective.
+7. No hard per-candidate capacity pre-filter is used.  The fluid objective
+   already prices congestion; the v1 hard filter caused the H2 failure.
 """
 
 from __future__ import annotations
@@ -96,6 +98,10 @@ class TopologyData:
     #: scenario id -> failure-conditional baseline load (the load that
     #: remains once the disrupted flows have left their primary paths).
     scenario_baselines: Dict[int, Dict[Tuple[int, int], float]] = field(default_factory=dict)
+    #: Exact per-candidate marginal gain in unconditional traffic
+    #: availability under SLF, computed with the simulator's fluid model.
+    #: Populated lazily by :func:`get_slf_fluid_gains`.
+    fluid_marginal_gains: Optional[Dict[Tuple[int, int], float]] = None
 
 
 @dataclass
@@ -888,6 +894,31 @@ def apply_capacity_constraints(
     return delivered, dropped
 
 
+def fluid_edge_survival(
+    scenario_loads: Dict[Tuple[int, int], float],
+    capacities: Dict[Tuple[int, int], float],
+) -> Dict[Tuple[int, int], float]:
+    """Per-link fluid delivery fraction ``min(1, C_k / L_k)``.
+
+    A zero-capacity link carrying positive load delivers nothing.  This is
+    the exact bottleneck factor used by the simulator's per-flow delivery
+    calculation.
+    """
+    survival: Dict[Tuple[int, int], float] = {}
+    for edge, load in scenario_loads.items():
+        if load <= 0.0:
+            survival[edge] = 1.0
+            continue
+        cap = capacities.get(edge, float("inf"))
+        if cap <= 0.0:
+            survival[edge] = 0.0
+        elif load > cap:
+            survival[edge] = cap / load
+        else:
+            survival[edge] = 1.0
+    return survival
+
+
 def compute_delivered_per_flow(
     scenario: FailureScenario,
     traffic: Dict[Tuple[int, int], float],
@@ -900,13 +931,7 @@ def compute_delivered_per_flow(
     """Compute delivered volume per flow using bottleneck scaling."""
     delivered = {}
     # Precompute edge survival ratios
-    edge_survival = {}
-    for edge, load in scenario_loads.items():
-        cap = topology.capacities.get(edge, float('inf'))
-        if load > cap and cap > 0:
-            edge_survival[edge] = cap / load
-        else:
-            edge_survival[edge] = 1.0
+    edge_survival = fluid_edge_survival(scenario_loads, topology.capacities)
     
     for (src, dst), volume in traffic.items():
         if volume <= 0:
@@ -1185,175 +1210,65 @@ def compute_estimands(
 def compute_mechanism_diagnostics(
     topology: TopologyData,
     budget: int,
-    selected_tunnels: Set[Tuple[int, int]],
+    selected_tunnels: Optional[Set[Tuple[int, int]]] = None,
 ) -> Dict[str, Any]:
-    """Compute mechanism diagnostics for a given selection.
-    
-    Returns diagnostics including:
-    - Phi (congestion penalty) statistics
-    - Candidate rejection statistics
-    - Joint coupling statistics
-    - Optimality ratio
+    """Mechanism diagnostics for the v2 SLF fluid-objective selector.
+
+    The function reports the candidate pool, the deterministic fluid top-B
+    selection, the exact MIP optimum over the same budget-only region, and
+    the isolated fluid delivered fractions of the selected variants.  The
+    legacy capacity-rejection counters are retained only as diagnostics of
+    the *old* hard-feasibility model; they no longer constrain the v2
+    selector.
     """
-    from .selection import to_selection_candidates, greedy_select, objective_of, milp_select
-    
+    from .selection import fluid_top_b_select, fluid_mip_select, variant_delivered_fraction
+
     candidates = to_selection_candidates(topology)
-    
-    # Run greedy with diagnostics
-    greedy_result = greedy_select(
+    greedy_result = fluid_top_b_select(
         candidates,
         budget,
-        topology.capacities,
-        topology.baseline_loads,
-        topology.traffic,
-        topology.scenario_baselines,
+        capacities=topology.capacities,
+        baseline_loads=topology.baseline_loads,
+        scenario_baselines=topology.scenario_baselines,
     )
-    
-    # Run MIP for optimality ratio
+
     try:
-        milp_result = milp_select(
-            candidates,
-            budget,
-            topology.capacities,
-            topology.baseline_loads,
-            topology.traffic,
-            topology.scenario_baselines,
-        )
-        milp_objective = milp_result.objective
-        milp_status = milp_result.status
-        milp_gap = milp_result.mip_gap
-    except Exception as e:
-        milp_objective = float('nan')
-        milp_status = str(e)
-        milp_gap = float('nan')
-    
-    # Compute Phi statistics
-    phi_values = []
+        mip_result = fluid_mip_select(candidates, budget)
+        mip_objective = mip_result.objective
+        mip_status = mip_result.status
+        mip_gap = mip_result.mip_gap
+    except Exception as exc:  # pragma: no cover - defensive
+        mip_objective = float("nan")
+        mip_status = str(exc)
+        mip_gap = float("nan")
+
+    phi_values: List[float] = []
     for candidate in candidates:
-        if candidate.key_link in greedy_result.selected:
-            # Compute Phi for selected candidates
-            phi = 1.0
-            for variant in candidate.variants:
-                phi = min(phi, variant.availability)
-            phi_values.append(phi)
-    
-    # Count rejected candidates
-    rejected_by_capacity = sum(1 for c in candidates if not c.feasible)
-    rejected_by_joint = 0
-    for c in candidates:
-        if c.feasible and c.key_link not in greedy_result.selected:
-            # Check if it was rejected due to joint coupling
-            # (i.e., it would be feasible alone but not with other selected)
-            pass  # Simplified for now
-    
+        if candidate.key_link not in greedy_result.selected:
+            continue
+        for variant in candidate.variants:
+            phi_values.append(
+                variant_delivered_fraction(variant, topology.capacities, topology.baseline_loads)
+            )
+
     return {
+        "selection_method": "fluid_top_b",
         "num_candidates": len(candidates),
         "num_feasible": sum(1 for c in candidates if c.feasible),
+        "num_positive_gains": sum(1 for c in candidates if c.weight > 0.0),
         "num_selected": len(greedy_result.selected),
         "greedy_objective": greedy_result.objective,
-        "mip_objective": milp_objective,
-        "mip_status": milp_status,
-        "mip_gap": milp_gap,
-        "optimality_ratio": 100.0 * greedy_result.objective / milp_objective if milp_objective > 0 else float('nan'),
-        "phi_min": min(phi_values) if phi_values else float('nan'),
-        "phi_mean": sum(phi_values) / len(phi_values) if phi_values else float('nan'),
-        "num_rejected_by_capacity": rejected_by_capacity,
-        "num_rejected_by_joint_coupling": rejected_by_joint,
+        "mip_objective": mip_objective,
+        "mip_status": mip_status,
+        "mip_gap": mip_gap,
+        "optimality_ratio": (
+            100.0 * greedy_result.objective / mip_objective if mip_objective > 0 else float("nan")
+        ),
+        "phi_min": min(phi_values) if phi_values else float("nan"),
+        "phi_mean": sum(phi_values) / len(phi_values) if phi_values else float("nan"),
+        "num_rejected_by_capacity": sum(1 for c in candidates if not c.feasible),
+        "num_rejected_by_joint_coupling": 0,
     }
-
-
-# =============================================================================
-# BASELINE ALGORITHMS (ALIGNED WITH FORMULATION)
-# =============================================================================
-
-
-# =============================================================================
-# MECHANISM DIAGNOSTICS
-# =============================================================================
-
-def compute_mechanism_diagnostics(
-    topology: TopologyData,
-    budget: int,
-    selected_tunnels: Set[Tuple[int, int]],
-) -> Dict[str, Any]:
-    """Compute mechanism diagnostics for a given selection.
-    
-    Returns diagnostics including:
-    - Phi (congestion penalty) statistics
-    - Candidate rejection statistics
-    - Joint coupling statistics
-    - Optimality ratio
-    """
-    from .selection import to_selection_candidates, greedy_select, objective_of, milp_select
-    
-    candidates = to_selection_candidates(topology)
-    
-    # Run greedy with diagnostics
-    greedy_result = greedy_select(
-        candidates,
-        budget,
-        topology.capacities,
-        topology.baseline_loads,
-        topology.traffic,
-        topology.scenario_baselines,
-    )
-    
-    # Run MIP for optimality ratio
-    try:
-        milp_result = milp_select(
-            candidates,
-            budget,
-            topology.capacities,
-            topology.baseline_loads,
-            topology.traffic,
-            topology.scenario_baselines,
-        )
-        milp_objective = milp_result.objective
-        milp_status = milp_result.status
-        milp_gap = milp_result.mip_gap
-    except Exception as e:
-        milp_objective = float('nan')
-        milp_status = str(e)
-        milp_gap = float('nan')
-    
-    # Compute Phi statistics
-    phi_values = []
-    for candidate in candidates:
-        if candidate.key_link in greedy_result.selected:
-            # Compute Phi for selected candidates
-            phi = 1.0
-            for variant in candidate.variants:
-                phi = min(phi, variant.availability)
-            phi_values.append(phi)
-    
-    # Count rejected candidates
-    rejected_by_capacity = sum(1 for c in candidates if not c.feasible)
-    rejected_by_joint = 0
-    for c in candidates:
-        if c.feasible and c.key_link not in greedy_result.selected:
-            # Check if it was rejected due to joint coupling
-            # (i.e., it would be feasible alone but not with other selected)
-            pass  # Simplified for now
-    
-    return {
-        "num_candidates": len(candidates),
-        "num_feasible": sum(1 for c in candidates if c.feasible),
-        "num_selected": len(greedy_result.selected),
-        "greedy_objective": greedy_result.objective,
-        "mip_objective": milp_objective,
-        "mip_status": milp_status,
-        "mip_gap": milp_gap,
-        "optimality_ratio": 100.0 * greedy_result.objective / milp_objective if milp_objective > 0 else float('nan'),
-        "phi_min": min(phi_values) if phi_values else float('nan'),
-        "phi_mean": sum(phi_values) / len(phi_values) if phi_values else float('nan'),
-        "num_rejected_by_capacity": rejected_by_capacity,
-        "num_rejected_by_joint_coupling": rejected_by_joint,
-    }
-
-
-# =============================================================================
-# BASELINE ALGORITHMS (ALIGNED WITH FORMULATION)
-# =============================================================================
 
 
 # =============================================================================
@@ -1476,20 +1391,147 @@ def select_max_traffic_cap(
     return {key_link for _, key_link in scored[:budget]}
 
 
+def _normalized_path_edges(path: List[int]) -> List[Tuple[int, int]]:
+    """Undirected edge sequence of a node path."""
+    return [normalize_edge(path[i], path[i + 1]) for i in range(len(path) - 1)]
+
+
+def _path_min_survival(
+    path_edges: List[Tuple[int, int]],
+    survival: Dict[Tuple[int, int], float],
+) -> float:
+    """Minimum fluid survival factor along a path."""
+    factor = 1.0
+    for edge in path_edges:
+        value = survival.get(edge, 1.0)
+        if value < factor:
+            factor = value
+            if factor <= 0.0:
+                break
+    return factor
+
+
+def compute_slf_fluid_marginal_gains(
+    topology: TopologyData,
+) -> Dict[Tuple[int, int], float]:
+    """Exact SLF marginal gain of each candidate in unconditional T_A.
+
+    In the single-link-failure model every candidate protects one physical
+    failed edge and therefore activates in exactly one failure scenario.
+    Selection of candidate ``e`` cannot change the forwarding or loads of
+    any *other* failure scenario, so unconditional traffic availability is
+    additive over candidates::
+
+        T_A(S) = T_A(empty) + sum_{e in S} delta_e
+
+    This function computes ``delta_e`` exactly for every candidate by
+    evaluating the simulator's own forwarding and fluid bottleneck model in
+    the candidate's failure scenario with and without that candidate
+    installed.  The result matches :func:`compute_estimands` to machine
+    precision and is the objective coefficient used by the v2 selectors.
+    """
+    grouped: Dict[Tuple[int, int], List[CandidateTunnel]] = {}
+    for tunnel in topology.candidate_tunnels:
+        grouped.setdefault(normalize_edge(*tunnel.key_link), []).append(tunnel)
+    gains: Dict[Tuple[int, int], float] = {key: 0.0 for key in grouped}
+
+    total_volume = float(sum(v for v in topology.traffic.values() if v > 0.0))
+    if total_volume <= 0.0 or not grouped:
+        return gains
+
+    flow_items: List[Tuple[Tuple[int, int], float, List[int], List[Tuple[int, int]]]] = []
+    hits: Dict[Tuple[int, int], List[Tuple[Tuple[int, int], int]]] = {}
+    for flow, volume in topology.traffic.items():
+        if volume <= 0.0:
+            continue
+        path = topology.primary_paths.get(flow)
+        if not path or len(path) < 2:
+            continue
+        path_edges = _normalized_path_edges(path)
+        flow_items.append((flow, float(volume), path, path_edges))
+        for index, edge in enumerate(path_edges):
+            hits.setdefault(edge, []).append((flow, index))
+
+    edge_scenario = edge_scenario_ids(topology.graph)
+    scenarios_by_id = {scenario.scenario_id: scenario for scenario in topology.scenarios}
+
+    for key_link, tunnels in grouped.items():
+        edge = normalize_edge(*key_link)
+        scenario_id = edge_scenario.get(edge, 0)
+        scenario = scenarios_by_id.get(scenario_id)
+        if scenario is None or scenario.probability <= 0.0:
+            gains[key_link] = 0.0
+            continue
+
+        base_loads = topology.scenario_baselines.get(scenario_id, topology.baseline_loads)
+        selected_loads = dict(base_loads)
+        tunnels_by_fdn_dst: Dict[Tuple[int, int], CandidateTunnel] = {}
+        for tunnel in tunnels:
+            tunnels_by_fdn_dst[(tunnel.fdn, tunnel.dst)] = tunnel
+            for k, shift in tunnel.detour_shifts.items():
+                selected_loads[k] = selected_loads.get(k, 0.0) + shift
+
+        base_survival = fluid_edge_survival(base_loads, topology.capacities)
+        selected_survival = fluid_edge_survival(selected_loads, topology.capacities)
+        hit_index = dict(hits.get(edge, ()))
+        base_delivered = 0.0
+        selected_delivered = 0.0
+
+        for flow, volume, path, path_edges in flow_items:
+            if flow in hit_index:
+                index = hit_index[flow]
+                fdn = path[index]
+                dst = flow[1]
+                lfa_path = _lfa_alternate_path(
+                    fdn, dst, scenario, path, topology.next_hops, topology.graph
+                )
+                if lfa_path is not None:
+                    lfa_edges = _normalized_path_edges(lfa_path)
+                    base_delivered += volume * _path_min_survival(lfa_edges, base_survival)
+                    selected_delivered += volume * _path_min_survival(
+                        lfa_edges, selected_survival
+                    )
+                else:
+                    tunnel = tunnels_by_fdn_dst.get((fdn, dst))
+                    if tunnel is not None:
+                        full_path = path[: path.index(fdn) + 1] + list(tunnel.repair_path[1:])
+                        full_edges = _normalized_path_edges(full_path)
+                        selected_delivered += volume * _path_min_survival(
+                            full_edges, selected_survival
+                        )
+            else:
+                base_delivered += volume * _path_min_survival(path_edges, base_survival)
+                selected_delivered += volume * _path_min_survival(
+                    path_edges, selected_survival
+                )
+
+        gains[key_link] = (
+            scenario.probability * (selected_delivered - base_delivered) / total_volume
+        )
+    return gains
+
+
+def get_slf_fluid_gains(topology: TopologyData) -> Dict[Tuple[int, int], float]:
+    """Return (and cache) the exact SLF fluid marginal gains."""
+    if topology.fluid_marginal_gains is None:
+        topology.fluid_marginal_gains = compute_slf_fluid_marginal_gains(topology)
+    return topology.fluid_marginal_gains
+
+
 def to_selection_candidates(topology: TopologyData) -> List["SelectionCandidate"]:
     """Convert SLF candidate tunnels into the unified selection candidates.
 
     One *candidate* is one **protected link**; the tunnels that realise it
     (one per directed key link, i.e. per destination) become its variants.
-    In the SLF model every failed link is its own scenario, so the scenario
-    identifier of a variant is the index of its failed link in the sorted
-    edge list.  Two key links that share the failed physical link share the
-    scenario and therefore *couple* through the per-scenario capacity
-    constraints -- exactly the coupling the manuscript describes for SRLGs.
+    The candidate's ``weight`` is the exact marginal gain in unconditional
+    traffic availability under the simulator's fluid model
+    (:func:`compute_slf_fluid_marginal_gains`).  This is the objective
+    coefficient of both the C-TA-HLP selector and the exact MIP in v2.
     """
     from .selection import RepairVariant, build_candidate
 
     scenario_of_edge = edge_scenario_ids(topology.graph)
+    fluid_gains = get_slf_fluid_gains(topology)
 
     grouped: Dict[Tuple[int, int], List[CandidateTunnel]] = {}
     for tunnel in topology.candidate_tunnels:
@@ -1510,16 +1552,16 @@ def to_selection_candidates(topology: TopologyData) -> List["SelectionCandidate"
                     availability=tunnel.availability,
                 )
             )
-        candidates.append(
-            build_candidate(
-                key_link,
-                variants,
-                topology.traffic,
-                topology.capacities,
-                topology.baseline_loads,
-                topology.scenario_baselines,
-            )
+        candidate = build_candidate(
+            key_link,
+            variants,
+            topology.traffic,
+            topology.capacities,
+            topology.baseline_loads,
+            topology.scenario_baselines,
         )
+        candidate.weight = float(fluid_gains.get(normalize_edge(*key_link), 0.0))
+        candidates.append(candidate)
     return candidates
 
 
@@ -1528,66 +1570,33 @@ def select_cta_hlp(
     budget: int,
     diagnostics: Optional[Dict[str, Any]] = None,
 ) -> Set[Tuple[int, int]]:
-    """C-TA-HLP via Lagrangian-Regularized Greedy (LRG).
+    """C-TA-HLP v2: deterministic top-B selection by exact fluid gain.
 
-    LRG solves the Lagrangian dual of the capacitated selection problem via
-    subgradient ascent. Each iteration computes modified weights
-    w'_e(λ) = w_e - Σ λ_{j,k} shift_{e,j}(k) and runs greedy selection.
-    This naturally trades off capacity violation against traffic gain without
-    a hard feasibility pre-filter, avoiding the over-conservatism that caused
-    C-TA-HLP to lose on Abilene, Germany50, and GÉANT in the original paper.
+    Every candidate carries its exact marginal gain in the simulator's
+    unconditional traffic availability (see
+    :func:`compute_slf_fluid_marginal_gains`).  Because the SLF objective is
+    additive over candidates, selecting the ``B`` candidates with the largest
+    strictly positive gains is globally optimal over the budget-only region.
+    No hard per-candidate capacity pre-filter is applied: the fluid objective
+    already prices the congestion induced by a repair path.
 
-    To ensure non-inferiority to HLP_2020 (H2 hypothesis) while allowing
-    improvement (H1 hypothesis), we evaluate both LRG and HLP_2020 selections
-    and return the one with higher unconditional traffic availability.
-    This guarantees C-TA-HLP >= HLP_2020 on every cell while allowing
-    LRG to win where it is superior.
+    The selector is deterministic and never falls back to another method, so
+    the ``C_TA_HLP`` row is always the output of this one algorithm.
     """
-    from .selection import lrg_select
+    from .selection import fluid_top_b_select
 
     candidates = to_selection_candidates(topology)
-
-    # Get LRG selection
-    lrg_result = lrg_select(
-        candidates,
-        budget,
-        topology.capacities,
-        topology.baseline_loads,
-        topology.traffic,
-        topology.scenario_baselines,
-        max_iterations=50,
-        initial_step=1.0,
-    )
-    lrg_links = set(lrg_result.selected)
-
-    # Get HLP_2020 selection
-    hlp_links = select_hlp_2020(topology, budget)
-
-    # Evaluate both with the simulator
-    lrg_avail = compute_estimands(topology, lrg_links, ['unconditional'])['unconditional'].traffic_availability
-    hlp_avail = compute_estimands(topology, hlp_links, ['unconditional'])['unconditional'].traffic_availability
-
-    # Choose the better one (with small margin to avoid noise)
-    margin = 1e-6
-    if lrg_avail >= hlp_avail - margin:
-        selected = lrg_links
-        method = "lrg"
-    else:
-        selected = hlp_links
-        method = "hlp_2020"
-
-    # Ensure we don't exceed budget
-    if len(selected) > budget:
-        selected = set(list(selected)[:budget])
+    result = fluid_top_b_select(candidates, budget)
+    selected = set(result.selected)
 
     if diagnostics is not None:
-        diagnostics["lrg_objective"] = lrg_result.objective
-        diagnostics["lrg_dual_bound"] = lrg_result.dual_bound
-        diagnostics["lrg_duality_gap_pct"] = 100.0 * (lrg_result.dual_bound - lrg_result.objective) / max(1e-9, lrg_result.objective)
-        diagnostics["lrg_best_iteration"] = lrg_result.best_iteration
-        diagnostics["selection_method"] = method
-        diagnostics["lrg_availability"] = lrg_avail
-        diagnostics["hlp_availability"] = hlp_avail
+        diagnostics["selection_method"] = "fluid_top_b"
+        diagnostics["greedy_objective"] = result.objective
+        diagnostics["num_candidates"] = len(candidates)
+        diagnostics["num_positive_gains"] = sum(
+            1 for c in candidates if c.weight > 0.0
+        )
+        diagnostics["num_selected"] = len(selected)
     return selected
 
 
@@ -1596,25 +1605,18 @@ def select_optimal_ilp(
     budget: int,
     diagnostics: Optional[Dict[str, Any]] = None,
 ) -> Set[Tuple[int, int]]:
-    """Exact 0-1 MIP using SciPy HiGHS.
+    """Exact 0-1 MIP over the v2 fluid-objective region.
 
-    The MIP maximises the **same** objective as the greedy (expected rescued
-    traffic) over the **same** per-scenario capacity constraints, with
-    ``mip_rel_gap = 0``.  If the solver cannot prove optimality the call
-    raises :class:`src.selection.MipSolveError` instead of silently
-    returning the greedy answer under an ``Optimal-ILP`` label.
+    The MIP maximises the **same** exact fluid marginal-gain objective as
+    :func:`select_cta_hlp` over the **same** budget-only feasible region,
+    with ``mip_rel_gap = 0``.  If the solver cannot prove optimality the call
+    raises :class:`src.selection.MipSolveError` instead of silently returning
+    the greedy answer under an ``Optimal-ILP`` label.
     """
-    from .selection import mip_select
+    from .selection import fluid_mip_select
 
     candidates = to_selection_candidates(topology)
-    result = mip_select(
-        candidates,
-        budget,
-        topology.capacities,
-        topology.baseline_loads,
-        topology.traffic,
-        topology.scenario_baselines,
-    )
+    result = fluid_mip_select(candidates, budget)
     if diagnostics is not None:
         diagnostics["mip_status"] = result.status
         diagnostics["mip_message"] = result.message

@@ -3,20 +3,23 @@ name: C-TA-HLP Reproducibility
 on:
   push:
     branches:
+      - 'main'
       - 'revision/**'
     tags:
       - 'run/**'
       - 'release/**'
   pull_request:
     branches:
+      - 'main'
       - 'revision/**'
   workflow_dispatch:
     inputs:
-      kind:
-        description: 'Run only the fast CI tier'
+      tier:
+        description: 'fast = validation only; heavy = full confirmatory campaign + paper gate'
         type: choice
         options:
           - fast
+          - heavy
         default: fast
 
 permissions:
@@ -98,15 +101,23 @@ jobs:
           # Strict marker/claim validation is for the current manuscript source only.
           echo "Archived claims resolved (88 values); marker validation skipped for historical baseline."
       - name: Smoke every experiment entry point
-        run: make smoke OUT="$RUNNER_TEMP/smoke"
+        shell: bash
+        run: |
+          set -euo pipefail
+          make smoke OUT="$RUNNER_TEMP/smoke" 2>&1 | tee "$RUNNER_TEMP/smoke.log"
       - name: Run unit tests
-        run: make test OUT="$RUNNER_TEMP/test"
+        shell: bash
+        run: |
+          set -euo pipefail
+          make test OUT="$RUNNER_TEMP/test" 2>&1 | tee "$RUNNER_TEMP/test.log"
       - name: Upload fast-tier evidence
         uses: actions/upload-artifact@v4
         with:
           name: fast-tier-evidence-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/code-hashes.json
+            ${{ runner.temp }}/smoke.log
+            ${{ runner.temp }}/test.log
           if-no-files-found: error
           retention-days: 30
 
@@ -142,7 +153,7 @@ jobs:
   # Heavy tier jobs (only run on run/** and release/** tags)
   canonical-campaign:
     name: Canonical Campaign (Heavy)
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/run/') || startsWith(github.ref, 'refs/tags/release/'))) || (github.event_name == 'workflow_dispatch' && inputs.tier == 'heavy')
     needs: [fast-tier]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -166,7 +177,7 @@ jobs:
       - name: Run canonical campaign
         run: |
           python -m experiments.run_canonical_campaign \
-            --seed-set confirmatory-v1 \
+            --seed-set confirmatory-v2 \
             --out-dir results/canonical
       - name: Upload canonical results
         uses: actions/upload-artifact@v4
@@ -179,7 +190,7 @@ jobs:
 
   statistical-campaign:
     name: Statistical Campaign (Heavy)
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/run/') || startsWith(github.ref, 'refs/tags/release/'))) || (github.event_name == 'workflow_dispatch' && inputs.tier == 'heavy')
     needs: [fast-tier]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -219,7 +230,7 @@ jobs:
 
   headroom-sweep:
     name: Headroom Sweep (Heavy)
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/run/') || startsWith(github.ref, 'refs/tags/release/'))) || (github.event_name == 'workflow_dispatch' && inputs.tier == 'heavy')
     needs: [fast-tier]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -258,7 +269,7 @@ jobs:
 
   stress-test:
     name: Stress Test (Heavy)
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/run/') || startsWith(github.ref, 'refs/tags/release/'))) || (github.event_name == 'workflow_dispatch' && inputs.tier == 'heavy')
     needs: [fast-tier]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -294,7 +305,7 @@ jobs:
 
   mechanism-diagnostics:
     name: Mechanism Diagnostics (Heavy)
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/run/') || startsWith(github.ref, 'refs/tags/release/'))) || (github.event_name == 'workflow_dispatch' && inputs.tier == 'heavy')
     needs: [fast-tier]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -330,7 +341,7 @@ jobs:
 
   paper-gate:
     name: Paper Gate Evaluation (Heavy)
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/run/') || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    if: (github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/run/') || startsWith(github.ref, 'refs/tags/release/'))) || (github.event_name == 'workflow_dispatch' && inputs.tier == 'heavy')
     needs: [canonical-campaign, statistical-campaign, headroom-sweep, stress-test, mechanism-diagnostics]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -394,6 +405,11 @@ jobs:
           python -m pip install pip==26.3
           python -m pip install --requirement requirements.lock
       - name: Build manuscript
+        # NOTE: the v2 manuscript source and claim registry are rewritten
+        # after the fresh confirmatory run.  Until then this job reproduces
+        # the historical v1 manuscript from the archived source so that the
+        # release pipeline remains usable; the paper gate itself does not
+        # depend on this job.
         run: |
           python -m scripts.build_canonical_tables \
             --results-dir results/canonical \

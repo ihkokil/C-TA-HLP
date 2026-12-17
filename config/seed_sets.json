@@ -1,11 +1,27 @@
 {
-  "format_version": 1,
-  "exploratory": {
-    "id": "exploratory-v1",
-    "seeds": [42, 43, 44, 45, 46]
-  },
-  "confirmatory": {
-    "id": "confirmatory-v1",
-    "seeds": [100, 101, 102, 103, 104]
+  "format_version": 2,
+  "active_confirmatory_seed_set_id": "confirmatory-v2",
+  "seed_sets": {
+    "exploratory-v1": {
+      "id": "exploratory-v1",
+      "seeds": [42, 43, 44, 45, 46],
+      "status": "inspected_exploratory",
+      "preregistration_version": "1.0",
+      "note": "Used for v1 development and the post-outcome fluid-objective redesign; not eligible as confirmatory evidence."
+    },
+    "confirmatory-v1": {
+      "id": "confirmatory-v1",
+      "seeds": [100, 101, 102, 103, 104],
+      "status": "inspected_exploratory",
+      "preregistration_version": "1.0",
+      "note": "Used for v1 confirmatory attempts and inspected during the v1 failure analysis; not eligible for v2."
+    },
+    "confirmatory-v2": {
+      "id": "confirmatory-v2",
+      "seeds": [73001, 73002, 73003, 73004, 73005],
+      "status": "fresh_untouched",
+      "preregistration_version": "2.0",
+      "note": "Declared for the v2 fluid-objective protocol. These seeds must not be evaluated, inspected, or used for algorithm development before the v2 freeze."
+    }
   }
 }

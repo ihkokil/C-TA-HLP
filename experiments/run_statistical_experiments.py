@@ -37,7 +37,7 @@ from src.topology import NetworkTopology
 from src.protection import compute_lfc_scheme, compute_hlp, compute_ta_hlp
 from src.simulator import simulate_failures
 from src.utils import ensure_dir, get_logger
-from experiments.cli_support import add_execution_arguments, select_topologies
+from experiments.cli_support import add_execution_arguments, require_ci_execution, select_topologies
 
 log = get_logger("stat_exp")
 
@@ -764,6 +764,7 @@ def cli() -> None:
                     help="Run ablation with all traffic matrix variants")
     add_execution_arguments(ap)
     args = ap.parse_args()
+    require_ci_execution("experiments.run_statistical_experiments")
     if args.mode == "smoke":
         args.topo_type = "sndlib"
         args.topologies = ["abilene"]

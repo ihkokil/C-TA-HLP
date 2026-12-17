@@ -22,35 +22,41 @@
 
 ## Canonical Results
 - `results/canonical/` — **single source of truth** for all numbers in the paper.
-- `results/canonical/raw_results.csv` — 3552 rows, all campaigns merged.
-- `results/canonical/environment_metadata.json` — command line, git commit, Python version, seeds.
+- `results/canonical/raw_results.csv` — all campaigns merged.
+- `results/canonical/environment_metadata.json` — command line, git commit, Python version, seeds, results-code hash.
+- **v2 status:** the checked-in `results/canonical/` is still the inspected v1 evidence. It is *negative history* for the v1 capacity-aware protocol and must not be promoted to confirmatory status. The v2 fluid-objective protocol uses the fresh `confirmatory-v2` seed set (73001–73005) and a new GitHub Actions run.
 
 ## Verification Gate
 ```bash
-python -m pytest -q --no-header                    # 41 tests
-python scripts/verify_canonical_artifacts.py --results-dir results/canonical  # 0 failures
+python -m pytest -q --no-header                    # current suite: 127 passed, 1 skipped
+python scripts/verify_canonical_artifacts.py --results-dir results/canonical
 ```
+The verifier now checks exact paired joins, SLF fluid-objective consistency
+(`T_A(C-TA-HLP) - T_A(LFC_Only) == greedy_objective`), and greedy/MIP objective
+equality. The old v1 results intentionally fail the v2 prediction check; only
+fresh v2 confirmatory results should pass the full gate.
 
 ## Submission Package
 - **One zip only**: `submission/C_TA_HLP_Manuscript.zip` containing the resolved manuscript + tables + figures + bibliography + class file.
 - Cover letter: `submission/Cover_Letter_IEEE_TNSM.docx` — must match the manuscript's actual claims (no overclaims).
 
 ## Git Hygiene
-- `submission/` is **ignored** (gitignored) — it's a build artifact directory.
-- The manuscript source `submission/C_TA_HLP_Manuscript/` is also ignored (it's regenerated from canonical data).
+- `submission/` is **tracked** in this repository (despite older notes calling it ignored); treat generated tables/figures/resolved tex as build artifacts that must be regenerated from canonical results, not hand-edited.
 - `.gitattributes` enforces LF line endings.
 - `results/canonical/` is tracked; old result directories are removed.
 
 ## What NOT to Touch
 - The human will compile the final PDF on Overleaf from `submission/C_TA_HLP_Manuscript/bare_jrnl.tex`.
 - Do not rewrite `docx/` files except the cover letter and archiving stale drafts.
-- Do not modify `src/`, `experiments/`, `scripts/`, `tests/` — they are correct and verified.
+- Do not hand-edit `results/canonical/` CSVs, generated tables/figures, or the resolved manuscript. They are build artifacts.
+- Do not inspect or reuse the fresh `confirmatory-v2` seeds before the v2 freeze and heavy run.
 
 ## Execution Policy
-- **No local running of experiments or campaigns.** All heavy computations (canonical campaign, statistical experiments, paper gate evaluation, etc.) must run on GitHub Actions.
-- Trigger runs by pushing a tag (e.g., `run/confirmatory/001`, `release/v1.0`) — the CI workflow (`.github/workflows/experiments.yml`) will execute the full pipeline.
+- **All evidence-producing runs happen in GitHub Actions.** The canonical campaign, statistical campaign, mechanism diagnostics, paper gate, and manuscript build are CI-only. This removes machine dependency and lets the editor/reviewer inspect the same locked environment, logs, and artifacts.
+- The experiment entry points enforce this: outside `GITHUB_ACTIONS=true` they exit unless `HLP_ALLOW_LOCAL_RUN=1` is set for deliberate development. Such local runs are not citable evidence.
+- Pushing `main` or a `revision/**` branch runs the fast tier (data manifest, code hashes, v1 table reproduction, smoke, unit tests) and uploads `code-hashes.json`, `smoke.log`, and `test.log`.
+- Pushing a `run/**` or `release/**` tag, or using **Actions → C-TA-HLP Reproducibility → Run workflow → tier=heavy**, runs the full confirmatory campaign and paper gate. Results are uploaded as artifacts and the run status/logs are published to the `ci-results` branch.
 - Do not run `python -m experiments.run_canonical_campaign`, `python -m scripts.evaluate_paper_gate`, or similar commands locally for production results.
-- Local runs are only for quick smoke tests (`make smoke`) or unit tests (`make test`).
 
 ---
 
@@ -65,6 +71,10 @@ python scripts/resolve_claims.py \
 
 ## Quick Reference: Rebuild Tables/Figures
 ```bash
-python scripts/build_canonical_tables.py --results-dir results/canonical --out-dir submission/C_TA_HLP_Manuscript/generated
-python scripts/build_canonical_figures.py --results-dir results/canonical --out-dir submission/C_TA_HLP_Manuscript/figures
+# v1 historical reproduction (matches archive/v0_submission/generated):
+python scripts/build_canonical_tables.py --results-dir results/canonical --out-dir submission/C_TA_HLP_Manuscript/generated --protocol v1
+
+# v2 manuscript tables (after the fresh confirmatory run):
+python scripts/build_canonical_tables.py --results-dir results/canonical --out-dir submission/C_TA_HLP_Manuscript/generated --protocol v2 --failure-model SLF --secondary-failure-model SRLG
+python scripts/build_canonical_figures.py --results-dir results/canonical --out-dir submission/C_TA_HLP_Manuscript/figures --failure-model SLF
 ```

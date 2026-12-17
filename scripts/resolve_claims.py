@@ -37,8 +37,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results-dir", default=os.path.join(ROOT, "results", "canonical"))
-    parser.add_argument("--source", default=os.path.join(ROOT, "archive", "v0_submission", "bare_jrnl.tex"))
-    parser.add_argument("--claims", default=os.path.join(ROOT, "archive", "v0_submission", "claims.json"))
+    parser.add_argument("--source", default=os.path.join(ROOT, "submission", "C_TA_HLP_Manuscript", "bare_jrnl.tex"))
+    parser.add_argument("--claims", default=os.path.join(ROOT, "submission", "C_TA_HLP_Manuscript", "claims.json"))
     parser.add_argument("--output", default=os.path.join(ROOT, "submission", "C_TA_HLP_Manuscript", "bare_jrnl_resolved.tex"))
     parser.add_argument("--values-out",
                         default=os.path.join(ROOT, "submission", "C_TA_HLP_Manuscript", "generated", "claim_values.json"))

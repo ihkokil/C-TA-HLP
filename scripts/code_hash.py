@@ -21,6 +21,7 @@ REPORTING_PATHS = (
     "scripts/claims.py",
     "scripts/resolve_claims.py",
     "scripts/verify_canonical_artifacts.py",
+    "scripts/evaluate_paper_gate.py",
     "scripts/reproduce.py",
     "scripts/compare_ci_artifacts.py",
     "scripts/validate_claim_registry.py",

@@ -83,7 +83,7 @@ from src.evaluator_srlg import (
 )
 from src.selection import candidate_weight
 from src.utils import ensure_dir, get_logger, stable_seed
-from experiments.cli_support import add_execution_arguments, select_topologies
+from experiments.cli_support import add_execution_arguments, require_ci_execution, select_topologies
 
 log = get_logger("canonical_campaign")
 
@@ -184,6 +184,60 @@ def perturb_traffic(
         (s, d): value * max(0.05, 1.0 + rng.gauss(0.0, std))
         for (s, d), value in traffic.items()
     }
+
+
+def _indexed_by_replicate(group: pd.DataFrame, baseline: str, key) -> pd.DataFrame:
+    """Return one baseline's rows indexed by replicate, rejecting duplicates."""
+    rows = group[group["baseline"] == baseline]
+    if rows.empty:
+        return pd.DataFrame()
+    if rows["replicate"].duplicated().any():
+        duplicates = sorted(rows.loc[rows["replicate"].duplicated(), "replicate"].tolist())
+        raise ValueError(
+            f"Duplicate {baseline} replicates in cell {key}: {duplicates}"
+        )
+    return rows.set_index("replicate")
+
+
+def _load_seed_sets(seed_sets: Dict) -> Dict[str, Dict]:
+    """Normalise ``config/seed_sets.json`` across format versions.
+
+    Format 2 declares a ``seed_sets`` mapping keyed by seed-set ID.  Format 1
+    used top-level ``exploratory`` / ``confirmatory`` entries.  Both are
+    accepted so that historical configurations remain readable, but the v2
+    file is the only one that may declare fresh confirmatory seeds.
+    """
+    if seed_sets.get("format_version", 1) >= 2:
+        raw = seed_sets.get("seed_sets", {})
+        out: Dict[str, Dict] = {}
+        for seed_set_id, entry in raw.items():
+            seeds = list(entry.get("seeds", []))
+            if not seeds:
+                raise ValueError(f"Seed set {seed_set_id!r} has no seeds")
+            out[seed_set_id] = {"id": seed_set_id, "seeds": seeds, "entry": entry}
+        return out
+
+    out = {}
+    for name in ("exploratory", "confirmatory"):
+        entry = seed_sets.get(name)
+        if not entry:
+            continue
+        seed_set_id = entry["id"]
+        out[seed_set_id] = {"id": seed_set_id, "seeds": list(entry["seeds"]), "entry": entry}
+    return out
+
+
+def _indexed_by_base_seed(group: pd.DataFrame, baseline: str, key) -> pd.DataFrame:
+    """Return one baseline's canonical rows indexed by base seed."""
+    rows = group[group["baseline"] == baseline]
+    if rows.empty:
+        return pd.DataFrame()
+    if rows["base_seed"].duplicated().any():
+        duplicates = sorted(rows.loc[rows["base_seed"].duplicated(), "base_seed"].tolist())
+        raise ValueError(
+            f"Duplicate {baseline} base seeds in cell {key}: {duplicates}"
+        )
+    return rows.set_index("base_seed")
 
 
 def run_cell_slf(
@@ -628,15 +682,21 @@ def build_traffic_uncertainty_stats(raw: pd.DataFrame) -> pd.DataFrame:
     summary_rows = []
     group_cols = ["topology", "failure_model", "headroom_factor", "budget"]
     for key, group in perturbed.groupby(group_cols, dropna=False):
-        hlp = group[group["baseline"] == "HLP_2020"].sort_values("replicate")
-        cta = group[group["baseline"] == "C_TA_HLP"].sort_values("replicate")
-        n = min(len(hlp), len(cta))
+        hlp = _indexed_by_replicate(group, "HLP_2020", key)
+        cta = _indexed_by_replicate(group, "C_TA_HLP", key)
+        if hlp.empty or cta.empty:
+            continue
+        if set(hlp.index) != set(cta.index):
+            raise ValueError(
+                f"Unpaired traffic-uncertainty replicates in cell {key}: "
+                f"HLP={sorted(hlp.index)} CTA={sorted(cta.index)}"
+            )
+        replicates = sorted(hlp.index)
+        n = len(replicates)
         if n < 2:
             continue
-        hlp = hlp.head(n)
-        cta = cta.head(n)
-        a = hlp["unconditional_traffic_availability"].to_numpy(dtype=float)
-        b = cta["unconditional_traffic_availability"].to_numpy(dtype=float)
+        a = hlp.loc[replicates, "unconditional_traffic_availability"].to_numpy(dtype=float)
+        b = cta.loc[replicates, "unconditional_traffic_availability"].to_numpy(dtype=float)
         diff = b - a
         if np.allclose(diff, 0.0):
             t_stat, p_val = float("nan"), 1.0
@@ -708,20 +768,24 @@ def build_statistical_comparisons(canonical: pd.DataFrame) -> pd.DataFrame:
     group_cols = ["topology", "failure_model", "headroom_factor", "budget"]
     source = canonical[canonical["campaign"] == "main"]
     for key, group in source.groupby(group_cols, dropna=False):
-        hlp = group[group["baseline"] == "HLP_2020"].sort_values("seed_index")
-        cta = group[group["baseline"] == "C_TA_HLP"].sort_values("seed_index")
+        hlp = _indexed_by_base_seed(group, "HLP_2020", key)
+        cta = _indexed_by_base_seed(group, "C_TA_HLP", key)
         if hlp.empty or cta.empty:
             continue
-        n = min(len(hlp), len(cta))
-        hlp = hlp.head(n)
-        cta = cta.head(n)
-        a = hlp["unconditional_traffic_availability"].to_numpy(dtype=float)
-        b = cta["unconditional_traffic_availability"].to_numpy(dtype=float)
-        ta = hlp["unconditional_topological_availability"].to_numpy(dtype=float)
-        tb = cta["unconditional_topological_availability"].to_numpy(dtype=float)
+        if set(hlp.index) != set(cta.index):
+            raise ValueError(
+                f"Unpaired canonical seeds in cell {key}: "
+                f"HLP={sorted(hlp.index)} CTA={sorted(cta.index)}"
+            )
+        seeds = sorted(hlp.index)
+        n = len(seeds)
+        a = hlp.loc[seeds, "unconditional_traffic_availability"].to_numpy(dtype=float)
+        b = cta.loc[seeds, "unconditional_traffic_availability"].to_numpy(dtype=float)
+        ta = hlp.loc[seeds, "unconditional_topological_availability"].to_numpy(dtype=float)
+        tb = cta.loc[seeds, "unconditional_topological_availability"].to_numpy(dtype=float)
         diff = b - a
         diff_topo = tb - ta
-        opt = cta["opt_ratio_pct"].to_numpy(dtype=float)
+        opt = cta.loc[seeds, "opt_ratio_pct"].to_numpy(dtype=float)
         opt = opt[np.isfinite(opt)]
         rows.append({
             "topology": key[0],
@@ -764,6 +828,18 @@ def build_statistical_comparisons(canonical: pd.DataFrame) -> pd.DataFrame:
 # Entry point
 # --------------------------------------------------------------------------- #
 
+def _results_code_hash() -> str:
+    """Best-effort results-code hash of the current working tree."""
+    try:
+        output = subprocess.run(
+            [sys.executable, os.path.join("scripts", "code_hash.py")],
+            capture_output=True, text=True, cwd=ROOT, check=True,
+        ).stdout
+        return json.loads(output).get("results_code_hash", "unknown")
+    except Exception:
+        return "unknown"
+
+
 def environment_metadata(args, elapsed_s: float) -> Dict:
     try:
         commit = subprocess.run(
@@ -772,6 +848,7 @@ def environment_metadata(args, elapsed_s: float) -> Dict:
     except Exception:
         commit = "unknown"
     return {
+        "results_code_hash": _results_code_hash(),
         "command_line": " ".join(sys.argv),
         "argv": sys.argv,
         "python_version": sys.version,
@@ -799,6 +876,7 @@ def environment_metadata(args, elapsed_s: float) -> Dict:
             "dataset": args.dataset,
             "estimands": args.estimands,
             "seed_set_id": args.seed_set,
+            "seed_set_seeds": list(args.canonical_seeds),
         },
     }
 
@@ -835,27 +913,25 @@ def main() -> int:
                         default=os.path.join(ROOT, "results", "canonical"))
     add_execution_arguments(parser)
     args = parser.parse_args()
+    require_ci_execution("experiments.run_canonical_campaign")
 
-    with open(os.path.join(ROOT, "config", "seed_sets.json"), encoding="utf-8") as seed_file:
+    seed_sets_path = os.path.join(ROOT, "config", "seed_sets.json")
+    with open(seed_sets_path, encoding="utf-8") as seed_file:
         seed_sets = json.load(seed_file)
-    exploratory_seed_set = seed_sets["exploratory"]
-    confirmatory_seed_set = seed_sets.get("confirmatory", {"id": None, "seeds": []})
+    available_seed_sets = _load_seed_sets(seed_sets)
 
-    # Determine which seed set to use
+    # Determine which seed set to use.  The default remains the inspected
+    # exploratory set so that local smoke/reproduction runs do not silently
+    # consume fresh confirmatory seeds.
     if args.seed_set is None:
-        # Default to exploratory
-        args.seed_set = exploratory_seed_set["id"]
-        configured_seeds = exploratory_seed_set["seeds"]
-    elif args.seed_set == exploratory_seed_set["id"]:
-        configured_seeds = exploratory_seed_set["seeds"]
-    elif args.seed_set == confirmatory_seed_set["id"]:
-        configured_seeds = confirmatory_seed_set["seeds"]
-    else:
+        args.seed_set = available_seed_sets["exploratory-v1"]["id"]
+    if args.seed_set not in available_seed_sets:
         raise ValueError(
-            f"Unknown seed set: {args.seed_set}. Available: {exploratory_seed_set['id']}, {confirmatory_seed_set['id']}"
+            f"Unknown seed set: {args.seed_set}. Available: {sorted(available_seed_sets)}"
         )
+    configured_seeds = available_seed_sets[args.seed_set]["seeds"]
 
-    if args.canonical_seeds is not None and args.canonical_seeds != configured_seeds:
+    if args.canonical_seeds is not None and list(args.canonical_seeds) != list(configured_seeds):
         raise ValueError(
             "Custom canonical seeds must be declared in config/seed_sets.json."
         )

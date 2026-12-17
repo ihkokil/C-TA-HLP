@@ -2,7 +2,31 @@
 from __future__ import annotations
 
 import argparse
+import os
 from typing import Iterable
+
+
+def require_ci_execution(module_name: str) -> None:
+    """Refuse to run experiment code outside GitHub Actions.
+
+    All evidence-producing runs must happen in CI so that the editor,
+    reviewer, and any verifier can reproduce them from the same locked
+    environment and inspect the uploaded artifacts.  Set
+    ``HLP_ALLOW_LOCAL_RUN=1`` only for deliberate local development of the
+    experiment code itself; such runs are not citable evidence.
+    """
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        return
+    if os.environ.get("HLP_ALLOW_LOCAL_RUN") == "1":
+        return
+    raise SystemExit(
+        f"{module_name} must be run through the GitHub Actions workflow "
+        "('C-TA-HLP Reproducibility'). Push a revision/** branch for the fast "
+        "tier, or a run/** / release/** tag (or Actions -> Run workflow with "
+        "tier=heavy) for the confirmatory campaign. Local execution is only "
+        "allowed for development with HLP_ALLOW_LOCAL_RUN=1 and is not "
+        " citable evidence."
+    )
 
 
 def add_execution_arguments(parser: argparse.ArgumentParser) -> None:

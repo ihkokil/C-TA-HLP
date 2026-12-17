@@ -124,17 +124,18 @@ def compute_ta_hlp(
     capacity_constrained: bool = True,
     iterative: bool = True,
 ) -> ProtectionResult:
-    """C-TA-HLP: capacity-aware greedy selection of protected key links.
+    """C-TA-HLP v2: deterministic top-B selection by exact fluid gain.
 
-    The greedy maximises the expected rescued traffic subject to the
-    **per-scenario** capacity constraints of the exact 0-1 MIP -- the same
-    objective and the same feasible region, so the optimality ratio
-    reported against the MIP is a genuine bound.
+    The selector maximises the simulator's unconditional traffic availability
+    over the budget-only region.  Every candidate carries its exact fluid
+    marginal gain, and under SLF the objective is additive, so the top-B
+    positive-gain selection is globally optimal and attains the exact MIP
+    objective.  No hard per-candidate capacity pre-filter is applied.
 
     ``R``, ``capacity_constrained`` and ``iterative`` are accepted for API
-    compatibility with the earlier implementation and are **ignored**:
-    the unified core always enforces the per-scenario capacity constraints
-    and always stops at the budget.
+    compatibility with the earlier implementation and are **ignored**: the
+    v2 unified core always uses the fluid objective and always stops at the
+    budget.
     """
     from .evaluator import build_selection_context, select_cta_hlp
 
@@ -224,11 +225,11 @@ def compute_optimal_milp(
     max_links: Optional[int] = None,
     capacity_constrained: bool = True,
 ) -> ProtectionResult:
-    """Exact 0-1 MIP (SciPy HiGHS) over the unified selection model.
+    """Exact 0-1 MIP (SciPy HiGHS) over the v2 fluid-objective region.
 
-    The MIP maximises the **same** objective as the greedy (expected
-    rescued traffic) subject to the **same** per-scenario capacity
-    constraints, with ``mip_rel_gap = 0``.
+    The MIP maximises the **same** exact fluid marginal-gain objective as
+    :func:`compute_ta_hlp` subject only to the budget constraint, with
+    ``mip_rel_gap = 0``.
 
     If the solver cannot prove optimality the call raises
     :class:`src.selection.MipSolveError`.  There is deliberately **no**
