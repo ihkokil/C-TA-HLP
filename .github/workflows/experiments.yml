@@ -474,9 +474,13 @@ jobs:
           python-version: '3.14'
       - name: Build evidence bundle
         run: |
+          # Tag names may contain slashes (release/v2.0); the bundle file name
+          # must stay flat so the artifact glob and the release asset match.
+          BUNDLE="C-TA-HLP-${GITHUB_REF_NAME//\//-}-evidence.zip"
+          echo "BUNDLE=${BUNDLE}" >> "$GITHUB_ENV"
           python -m scripts.build_release_bundle \
             --tag "${GITHUB_REF_NAME}" \
-            --zip-out "C-TA-HLP-${GITHUB_REF_NAME}-evidence.zip"
+            --zip-out "$BUNDLE"
       - name: Compose release notes
         run: |
           python -m scripts.write_release_notes \
@@ -496,4 +500,4 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             --title "C-TA-HLP ${GITHUB_REF_NAME}: confirmatory evidence bundle" \
             --notes-file "$RUNNER_TEMP/release_notes.md" \
-            "C-TA-HLP-${GITHUB_REF_NAME}-evidence.zip"
+            "$BUNDLE"
