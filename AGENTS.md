@@ -28,7 +28,7 @@
 
 ## Verification Gate
 ```bash
-python -m pytest -q --no-header                    # current suite: 127 passed, 1 skipped
+python -m pytest -q --no-header                    # current suite: 126 passed, 1 skipped
 python scripts/verify_canonical_artifacts.py --results-dir results/canonical
 ```
 The verifier now checks exact paired joins, SLF fluid-objective consistency
@@ -55,7 +55,7 @@ fresh v2 confirmatory results should pass the full gate.
 - **All evidence-producing runs happen in GitHub Actions.** The canonical campaign, statistical campaign, mechanism diagnostics, paper gate, and manuscript build are CI-only. This removes machine dependency and lets the editor/reviewer inspect the same locked environment, logs, and artifacts.
 - The experiment entry points enforce this: outside `GITHUB_ACTIONS=true` they exit unless `HLP_ALLOW_LOCAL_RUN=1` is set for deliberate development. Such local runs are not citable evidence.
 - Pushing `main` or a `revision/**` branch runs the fast tier (data manifest, code hashes, v1 table reproduction, smoke, unit tests) and uploads `code-hashes.json`, `smoke.log`, and `test.log`.
-- Pushing a `run/**` or `release/**` tag, or using **Actions → C-TA-HLP Reproducibility → Run workflow → tier=heavy**, runs the full confirmatory campaign and paper gate. Results are uploaded as artifacts and the run status/logs are published to the `ci-results` branch.
+- Pushing a `run/**` or `release/**` tag, or using **Actions → C-TA-HLP Reproducibility → Run workflow → tier=heavy**, runs the full confirmatory campaign and paper gate. Results are uploaded as Actions artifacts (30-day retention); run status and logs are visible in the Actions UI. Nothing is published to a git branch — the workflow holds no `contents: write` permission (the former status-branch publisher was removed as redundant on 2026-12-18).
 - Do not run `python -m experiments.run_canonical_campaign`, `python -m scripts.evaluate_paper_gate`, or similar commands locally for production results.
 
 ---

@@ -39,3 +39,18 @@ artifacts or untracked snapshots as run evidence.
 - Confirmatory seed set: TBD (requires explicit approval before heavy run)
 - Primary hypothesis: C-TA-HLP improves unconditional traffic availability over HLP_2020 on SNDlib under SLF (paired two-sided t-test, α=0.05, Bonferroni/Holm/BH over 16 comparisons)
 - Confirmatory seed set and heavy-run estimate require explicit approval before dispatch
+
+## Maintenance — 2026-12-18
+
+- Removed the `ci-results` branch publishing as redundant. The
+  `publish-ci-results` job and `scripts/publish_ci_status.py` are deleted;
+  the workflow now holds no `contents: write` permission. Run evidence lives
+  in Actions artifacts (30-day retention) and the Actions UI only.
+- The `ci-results` orphan branch itself was deleted from the remote after
+  this change landed on `main`; heavy-run evidence for run `50322976158`
+  remains available as Actions artifacts and in the downloaded local set
+  pending promotion to `results/canonical/`.
+- Test suite updated: the two publisher-documenting placeholder tests were
+  replaced by `test_no_ci_results_branch_publishing`, which guards the
+  workflow against reintroducing branch publishing or write permissions.
+  Current suite: 126 passed, 1 skipped.

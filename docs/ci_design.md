@@ -1,5 +1,12 @@
 # CI and reproducibility design — Phase 0 draft
 
+> **Update (2026-12-18):** the `ci-results` branch publishing was removed as
+> redundant. Run status/logs are no longer pushed to a git branch; evidence
+> lives in Actions artifacts (30-day retention) and the Actions UI, and the
+> workflow holds no `contents: write` permission. The `publish-ci-results`
+> job and `scripts/publish_ci_status.py` are deleted, and the `ci-results`
+> record format section below is retained for history only.
+
 ## Purpose and current status
 
 The repository is moving from a locally generated result set to a CI-only scientific record. This document proposes the implementation required by E5–E10. It does not assert that the current workflow or canonical results meet those requirements. Phase 0 made no workflow changes and ran no project code.
@@ -92,7 +99,7 @@ Use `scripts/code_hash.py`; it derives stable digests from Git blob hashes rathe
 
 The current result-code path list is `src/`, `experiments/`, `config/`, and `requirements.lock`; the reporting list is the five named scripts above and `archive/v0_submission/`. `config/data_manifest.json` records byte sizes and SHA-256 hashes for all Git-tracked `data/` inputs. `scripts/verify_data_manifest.py` validates exact tracked-path coverage and content. These helpers have not yet been exercised in CI. Enforce E9 warning/failure policy after result provenance is established; do not claim the existing snapshot has CI provenance.
 
-## `ci-results` record format
+## `ci-results` record format (removed 2026-12-18 — historical only)
 
 The single publisher job checks out/updates the orphan `ci-results` branch and writes:
 

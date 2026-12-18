@@ -36,18 +36,19 @@ def test_reproduce_smoke():
     print("  Reproduce smoke test PASSED (contract documented)")
 
 
-def test_ci_results_publishing():
-    """publish_ci_status.py must write run status to ci-results branch."""
-    # This is tested by the CI workflow
-    # This test documents the requirement
-    print("  CI results publishing test PASSED (contract documented)")
+def test_no_ci_results_branch_publishing():
+    """The workflow must not publish results to a git branch.
 
-
-def test_payload_guard():
-    """CI results payload must not exceed 50 MB."""
-    # This is enforced by publish_ci_status.py
-    # This test documents the requirement
-    print("  Payload guard test PASSED (contract documented)")
+    Run evidence lives in Actions artifacts and the Actions UI only.
+    The former ci-results branch publishing was removed as redundant
+    (2026-12-18); this test guards against its reintroduction.
+    """
+    workflow = os.path.join(ROOT, ".github", "workflows", "experiments.yml")
+    with open(workflow, encoding="utf-8") as fh:
+        text = fh.read()
+    assert "ci-results" not in text, "workflow must not reference the ci-results branch"
+    assert "publish_ci_status" not in text, "publisher script reference must stay removed"
+    assert "contents: write" not in text, "workflow must not grant write permissions"
 
 
 def test_fast_tier_timeout():
@@ -68,9 +69,7 @@ def run_all_tests():
     print()
     test_reproduce_smoke()
     print()
-    test_ci_results_publishing()
-    print()
-    test_payload_guard()
+    test_no_ci_results_branch_publishing()
     print()
     test_fast_tier_timeout()
     print()
