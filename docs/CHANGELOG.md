@@ -93,6 +93,11 @@ artifacts or untracked snapshots as run evidence.
   archived-claims steps were replaced by: rebuild v2 tables/figures from
   `results/canonical/` and compare byte-for-byte with the tracked submission
   artifacts, and resolve the submission manuscript's claims strictly.
+  `generated/provenance.json` is deliberately excluded from the byte
+  comparison: it embeds platform-specific path separators and a listing of
+  the output directory's prior contents, so it is not reproducible across
+  machines; the `.tex` comparison and the verifier's `raw_results_sha256`
+  check are the provenance gates.
 - **Verifier ratio-bound scoping (post-freeze reporting change).** The
   `≤ 100.01%` optimality-ratio bound in `scripts/verify_canonical_artifacts.py`
   now applies to SLF rows only; the exploratory SRLG heuristic-vs-surrogate

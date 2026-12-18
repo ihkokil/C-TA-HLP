@@ -78,8 +78,12 @@ jobs:
             --expected submission/C_TA_HLP_Manuscript/generated \
             --actual "$RUNNER_TEMP/generated" \
             --suffix .tex
-          cmp submission/C_TA_HLP_Manuscript/generated/provenance.json \
-              "$RUNNER_TEMP/generated/provenance.json"
+          # provenance.json is NOT compared byte-for-byte: it records the
+          # results-dir path with platform separators and a listing of the
+          # output directory's prior contents, so it is not a pure function
+          # of the canonical results. The .tex byte comparison above is the
+          # provenance gate; the verifier re-checks data identity via
+          # raw_results_sha256.
       - name: Regenerate canonical figures (verify generation only)
         run: |
           python -m scripts.build_canonical_figures \
