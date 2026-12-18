@@ -89,17 +89,42 @@ def check_raw_data(results_dir: str, report: Report) -> pd.DataFrame:
     report.section("raw data consistency")
 
     # -- optimality ratio -------------------------------------------------- #
+    # The <= 100.01% bound holds only where the greedy and the MIP benchmark
+    # optimize the SAME objective over the SAME feasible region.  Under the v2
+    # protocol that is exactly the SLF fluid setting (additive objective,
+    # budget-only region).  The SRLG rows compare the exploratory capacity-aware
+    # heuristic with the legacy capacitated MIP *surrogate*; their ratio is a
+    # completeness statistic, not a bound, and may legitimately exceed 100%.
     ratio_cols = [c for c in raw.columns if c.startswith("opt_ratio")]
+    slf_mask = (
+        raw["failure_model"] == "SLF" if "failure_model" in raw.columns else None
+    )
     for col in ratio_cols:
-        vals = pd.to_numeric(raw[col], errors="coerce").dropna()
+        if col == "opt_ratio_same_set":
+            continue  # 0/1 indicator, checked below against the protected sets
+        vals = (
+            pd.to_numeric(raw.loc[slf_mask, col], errors="coerce").dropna()
+            if slf_mask is not None
+            else pd.to_numeric(raw[col], errors="coerce").dropna()
+        )
         bad = vals[vals > 100.01]
         report.check(
             len(bad) == 0,
-            f"column {col!r} has {len(bad)} optimality ratios above 100.01% "
+            f"column {col!r} has {len(bad)} SLF optimality ratios above 100.01% "
             f"(max {vals.max() if len(vals) else float('nan'):.4f})",
         )
         if len(bad) == 0:
-            report.ok(f"{col!r}: {len(vals)} ratios, all <= 100.01%")
+            report.ok(f"{col!r}: {len(vals)} SLF ratios, all <= 100.01%")
+        if slf_mask is not None:
+            exploratory = (
+                pd.to_numeric(raw.loc[~slf_mask, col], errors="coerce").dropna()
+            )
+            if len(exploratory):
+                report.info(
+                    f"{col!r}: {len(exploratory)} non-SLF (exploratory) ratios, "
+                    f"max {exploratory.max():.4f}% -- unbounded by construction, "
+                    f"no claim is made for them"
+                )
 
     # -- the ratio must equal 100 * W(greedy) / W(MIP) --------------------- #
     if {"greedy_objective", "mip_objective"} <= set(raw.columns):

@@ -1,7 +1,8 @@
 {
   "results_dir": "results\\canonical",
   "raw_results_sha": null,
-  "failure_model": "SRLG",
+  "protocol": "v2",
+  "failure_model": "SLF",
   "main_headroom": 1.5,
   "dataset": "sndlib",
   "seed": 42,
@@ -19,5 +20,5 @@
     "topology_table.tex",
     "traffic_uncertainty_table.tex"
   ],
-  "raw_results_sha256": "043e59be421511123279e559783a7ae66971869f4b5caad7962813077e4575e3"
+  "raw_results_sha256": "3a37ade6ce83907120a87975b4d9d978a4c45378756571428467ee2731e6d7db"
 }

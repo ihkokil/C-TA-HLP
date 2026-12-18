@@ -68,20 +68,24 @@ jobs:
         run: python scripts/verify_data_manifest.py
       - name: Compute code hashes
         run: python scripts/code_hash.py | tee "$RUNNER_TEMP/code-hashes.json"
-      - name: Regenerate and compare canonical tables
+      - name: Regenerate v2 tables and compare with tracked artifacts
         run: |
           python -m scripts.build_canonical_tables \
             --results-dir results/canonical \
-            --out-dir "$RUNNER_TEMP/generated"
+            --out-dir "$RUNNER_TEMP/generated" \
+            --protocol v2 --failure-model SLF --secondary-failure-model SRLG
           python scripts/compare_ci_artifacts.py \
-            --expected archive/v0_submission/generated \
+            --expected submission/C_TA_HLP_Manuscript/generated \
             --actual "$RUNNER_TEMP/generated" \
             --suffix .tex
+          cmp submission/C_TA_HLP_Manuscript/generated/provenance.json \
+              "$RUNNER_TEMP/generated/provenance.json"
       - name: Regenerate canonical figures (verify generation only)
         run: |
           python -m scripts.build_canonical_figures \
             --results-dir results/canonical \
-            --out-dir "$RUNNER_TEMP/figures"
+            --out-dir "$RUNNER_TEMP/figures" \
+            --failure-model SLF
           # PDF generation is non-deterministic (timestamps, font embedding);
           # bytewise comparison is not meaningful. Verify files exist and are valid PDFs.
           for f in "$RUNNER_TEMP/figures"/*.pdf; do
@@ -89,17 +93,18 @@ jobs:
             file "$f" | grep -q "PDF document" || { echo "Not a valid PDF: $f"; exit 1; }
           done
           echo "All 4 figures generated and valid."
-      - name: Resolve archived claims (historical baseline only)
+      - name: Resolve submission claims and compare with tracked artifacts
         run: |
           python -m scripts.resolve_claims \
             --results-dir results/canonical \
-            --source archive/v0_submission/bare_jrnl.tex \
-            --claims archive/v0_submission/claims.json \
+            --source submission/C_TA_HLP_Manuscript/bare_jrnl.tex \
+            --claims submission/C_TA_HLP_Manuscript/claims.json \
             --output "$RUNNER_TEMP/paper/bare_jrnl_resolved.tex" \
             --values-out "$RUNNER_TEMP/generated/claim_values.json"
-          # Archived manuscript has numeric literals, not claim markers.
-          # Strict marker/claim validation is for the current manuscript source only.
-          echo "Archived claims resolved (88 values); marker validation skipped for historical baseline."
+          cmp submission/C_TA_HLP_Manuscript/bare_jrnl_resolved.tex \
+              "$RUNNER_TEMP/paper/bare_jrnl_resolved.tex"
+          cmp submission/C_TA_HLP_Manuscript/generated/claim_values.json \
+              "$RUNNER_TEMP/generated/claim_values.json"
       - name: Smoke every experiment entry point
         shell: bash
         run: |
@@ -123,8 +128,9 @@ jobs:
 
   # Heavy tier jobs (only run on run/** and release/** tags)
   # NOTE: run status/logs are NOT published to a git branch. Evidence lives
-  # in Actions artifacts (30-day retention) and the Actions UI; the workflow
-  # holds no contents:write permission. The former status-branch publisher
+  # in Actions artifacts (30-day retention), the Actions UI, and — on
+  # release/** tags — the versioned evidence bundle attached to the GitHub
+  # Release (create-release job below). The former status-branch publisher
   # job was removed as redundant on 2026-12-18 (see docs/CHANGELOG.md).
   canonical-campaign:
     name: Canonical Campaign (Heavy)
@@ -380,22 +386,23 @@ jobs:
           python -m pip install pip==26.3
           python -m pip install --requirement requirements.lock
       - name: Build manuscript
-        # NOTE: the v2 manuscript source and claim registry are rewritten
-        # after the fresh confirmatory run.  Until then this job reproduces
-        # the historical v1 manuscript from the archived source so that the
-        # release pipeline remains usable; the paper gate itself does not
-        # depend on this job.
+        # Builds the v2 manuscript package from the committed confirmatory
+        # results: v2-protocol tables, SLF figures, and strict claim
+        # resolution of the current submission source. The paper gate itself
+        # does not depend on this job.
         run: |
           python -m scripts.build_canonical_tables \
             --results-dir results/canonical \
-            --out-dir submission/C_TA_HLP_Manuscript/generated
+            --out-dir submission/C_TA_HLP_Manuscript/generated \
+            --protocol v2 --failure-model SLF --secondary-failure-model SRLG
           python -m scripts.build_canonical_figures \
             --results-dir results/canonical \
-            --out-dir submission/C_TA_HLP_Manuscript/figures
+            --out-dir submission/C_TA_HLP_Manuscript/figures \
+            --failure-model SLF
           python -m scripts.resolve_claims \
             --results-dir results/canonical \
-            --source archive/v0_submission/bare_jrnl.tex \
-            --claims archive/v0_submission/claims.json \
+            --source submission/C_TA_HLP_Manuscript/bare_jrnl.tex \
+            --claims submission/C_TA_HLP_Manuscript/claims.json \
             --output submission/C_TA_HLP_Manuscript/bare_jrnl_resolved.tex \
             --values-out submission/C_TA_HLP_Manuscript/generated/claim_values.json
       - name: Upload manuscript
@@ -430,13 +437,59 @@ jobs:
           python -m pip install pip==26.3
           python -m pip install --requirement requirements.lock
       - name: Run red team review
+        shell: bash
         run: |
+          set -o pipefail
           python -m scripts.verify_canonical_artifacts \
-            --results-dir results/canonical
+            --results-dir results/canonical \
+            --protocol v2 --failure-model SLF --secondary-failure-model SRLG \
+            | tee red_team_review.log
       - name: Upload red team review
         uses: actions/upload-artifact@v4
         with:
           name: red-team-${{ github.run_id }}
           path: |
-            red_team_review.json
+            red_team_review.log
+          if-no-files-found: error
           retention-days: 30
+
+  create-release:
+    name: Create GitHub Release (evidence bundle)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/release/')
+    needs: [fast-tier]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Set up pinned Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Build evidence bundle
+        run: |
+          python -m scripts.build_release_bundle \
+            --tag "${GITHUB_REF_NAME}" \
+            --zip-out "C-TA-HLP-${GITHUB_REF_NAME}-evidence.zip"
+      - name: Compose release notes
+        run: |
+          python -m scripts.write_release_notes \
+            --out "$RUNNER_TEMP/release_notes.md"
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle-${{ github.run_id }}
+          path: |
+            C-TA-HLP-*-evidence.zip
+          if-no-files-found: error
+          retention-days: 30
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "C-TA-HLP ${GITHUB_REF_NAME}: confirmatory evidence bundle" \
+            --notes-file "$RUNNER_TEMP/release_notes.md" \
+            "C-TA-HLP-${GITHUB_REF_NAME}-evidence.zip"

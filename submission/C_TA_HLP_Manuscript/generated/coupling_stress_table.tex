@@ -1,6 +1,6 @@
 \begin{table*}[t]
 \centering
-\caption{Approximation quality of the C-TA-HLP greedy where the per-scenario capacity coupling actually binds. The four SNDlib backbones are meshed: when a conduit fails the repair paths find a wide bypass, so several protected key links can usually be repaired at the same time and the greedy attains the MIP optimum in every cell. The synthetic ring and grid graphs of Table~\ref{tab:topos} have a deliberately narrow bypass structure. The optimality ratio is $100\,W(\mathrm{greedy})/W(\mathrm{MIP})$ over a common objective and a common per-scenario feasible region; values below $100\%$ are the genuine approximation gap of the greedy, and the MIP gap is $0$ because every instance is solved to proven optimality.}
+\caption{Approximation quality of the C-TA-HLP greedy where the per-scenario capacity coupling actually binds. This stress test uses the **exploratory** SRLG capacity-aware heuristic and the legacy capacitated MIP surrogate. It is reported to characterise the heuristic where correlated failures bind, but it is excluded from the primary SLF hypotheses and makes no v2 fluid-optimality claim. The optimality ratio is $100\,W(\mathrm{greedy})/W(\mathrm{MIP})$ over a common objective and a common per-scenario feasible region; values below $100\%$ are the genuine approximation gap of the greedy, and the MIP gap is $0$ because every instance is solved to proven optimality.}
 \label{tab:coupling_stress}
 \footnotesize
 \setlength{\tabcolsep}{3.4pt}
@@ -9,54 +9,54 @@
 \toprule
 \textbf{Topology} & \textbf{$\alpha$} & \textbf{B} & \textbf{\# cand.} & \textbf{\# feasible} & \textbf{$W(\mathrm{greedy})$} & \textbf{$W(\mathrm{MIP})$} & \textbf{Opt. Ratio} & \textbf{Same set} \\
 \midrule
-Ring-20 & 1.10 & 2 & 14 & 8 & 33.1 & 33.1 & 100.00\% & yes \\
-Ring-20 & 1.10 & 4 & 14 & 8 & 64.0 & 64.0 & 100.00\% & yes \\
-Ring-20 & 1.10 & 6 & 14 & 8 & 64.0 & 64.0 & 100.00\% & yes \\
-Ring-20 & 1.10 & 8 & 14 & 8 & 64.0 & 64.0 & 100.00\% & yes \\
-Ring-20 & 1.25 & 2 & 14 & 8 & 33.1 & 33.1 & 100.00\% & yes \\
-Ring-20 & 1.25 & 4 & 14 & 8 & 64.0 & 64.0 & 100.00\% & yes \\
-Ring-20 & 1.25 & 6 & 14 & 8 & 90.1 & 90.1 & 100.00\% & yes \\
-Ring-20 & 1.25 & 8 & 14 & 8 & 113.9 & 113.9 & 100.00\% & yes \\
-Ring-20 & 1.50 & 2 & 14 & 8 & 33.1 & 33.1 & 100.00\% & yes \\
-Ring-20 & 1.50 & 4 & 14 & 8 & 64.0 & 64.0 & 100.00\% & yes \\
-Ring-20 & 1.50 & 6 & 14 & 8 & 90.1 & 90.1 & 100.00\% & yes \\
-Ring-20 & 1.50 & 8 & 14 & 8 & 113.9 & 113.9 & 100.00\% & yes \\
+Ring-20 & 1.10 & 2 & 14 & 8 & 134.4 & 33.1 & 405.92\% & no \\
+Ring-20 & 1.10 & 4 & 14 & 8 & 267.4 & 64.0 & 417.59\% & no \\
+Ring-20 & 1.10 & 6 & 14 & 8 & 399.1 & 64.0 & 623.39\% & no \\
+Ring-20 & 1.10 & 8 & 14 & 8 & 432.2 & 64.0 & 675.08\% & no \\
+Ring-20 & 1.25 & 2 & 14 & 8 & 134.4 & 33.1 & 405.92\% & no \\
+Ring-20 & 1.25 & 4 & 14 & 8 & 267.4 & 64.0 & 417.59\% & no \\
+Ring-20 & 1.25 & 6 & 14 & 8 & 399.1 & 90.1 & 443.11\% & no \\
+Ring-20 & 1.25 & 8 & 14 & 8 & 432.2 & 113.9 & 379.41\% & no \\
+Ring-20 & 1.50 & 2 & 14 & 8 & 134.4 & 33.1 & 405.92\% & no \\
+Ring-20 & 1.50 & 4 & 14 & 8 & 267.4 & 64.0 & 417.59\% & no \\
+Ring-20 & 1.50 & 6 & 14 & 8 & 399.1 & 90.1 & 443.11\% & no \\
+Ring-20 & 1.50 & 8 & 14 & 8 & 432.2 & 113.9 & 379.41\% & no \\
 Ring-20 & 2.00 & 2 & 14 & 14 & 134.4 & 134.4 & 100.00\% & yes \\
 Ring-20 & 2.00 & 4 & 14 & 14 & 267.4 & 267.4 & 100.00\% & yes \\
 Ring-20 & 2.00 & 6 & 14 & 14 & 399.1 & 399.1 & 100.00\% & yes \\
 Ring-20 & 2.00 & 8 & 14 & 14 & 432.2 & 432.2 & 100.00\% & yes \\
-Ring-30 & 1.10 & 2 & 16 & 0 & 0.0 & 0.0 & n/a\% & yes \\
-Ring-30 & 1.10 & 4 & 16 & 0 & 0.0 & 0.0 & n/a\% & yes \\
-Ring-30 & 1.10 & 6 & 16 & 0 & 0.0 & 0.0 & n/a\% & yes \\
-Ring-30 & 1.10 & 8 & 16 & 0 & 0.0 & 0.0 & n/a\% & yes \\
-Ring-30 & 1.25 & 2 & 16 & 10 & 67.2 & 67.2 & 100.00\% & yes \\
-Ring-30 & 1.25 & 4 & 16 & 10 & 133.5 & 133.5 & 100.00\% & yes \\
-Ring-30 & 1.25 & 6 & 16 & 10 & 166.5 & 166.5 & 100.00\% & yes \\
-Ring-30 & 1.25 & 8 & 16 & 10 & 166.5 & 166.5 & 100.00\% & yes \\
-Ring-30 & 1.50 & 2 & 16 & 10 & 67.2 & 67.2 & 100.00\% & yes \\
-Ring-30 & 1.50 & 4 & 16 & 10 & 133.5 & 133.5 & 100.00\% & yes \\
-Ring-30 & 1.50 & 6 & 16 & 10 & 194.7 & 194.7 & 100.00\% & yes \\
-Ring-30 & 1.50 & 8 & 16 & 10 & 250.4 & 250.4 & 100.00\% & yes \\
-Ring-30 & 2.00 & 2 & 16 & 11 & 111.0 & 111.0 & 100.00\% & yes \\
-Ring-30 & 2.00 & 4 & 16 & 11 & 177.6 & 177.6 & 100.00\% & yes \\
-Ring-30 & 2.00 & 6 & 16 & 11 & 243.7 & 243.7 & 100.00\% & yes \\
-Ring-30 & 2.00 & 8 & 16 & 11 & 299.8 & 299.8 & 100.00\% & yes \\
-Grid-5x5 & 1.10 & 2 & 37 & 7 & 18.2 & 18.2 & 100.00\% & yes \\
-Grid-5x5 & 1.10 & 4 & 37 & 7 & 30.6 & 32.0 & 95.65\% & no \\
-Grid-5x5 & 1.10 & 6 & 37 & 7 & 33.5 & 39.7 & 84.58\% & no \\
-Grid-5x5 & 1.10 & 8 & 37 & 7 & 33.5 & 39.7 & 84.58\% & no \\
-Grid-5x5 & 1.25 & 2 & 37 & 8 & 44.7 & 44.7 & 100.00\% & yes \\
-Grid-5x5 & 1.25 & 4 & 37 & 8 & 60.9 & 60.9 & 100.00\% & yes \\
-Grid-5x5 & 1.25 & 6 & 37 & 8 & 71.8 & 71.8 & 100.00\% & yes \\
-Grid-5x5 & 1.25 & 8 & 37 & 8 & 74.7 & 74.7 & 100.00\% & yes \\
-Grid-5x5 & 1.50 & 2 & 37 & 24 & 67.9 & 67.9 & 100.00\% & yes \\
-Grid-5x5 & 1.50 & 4 & 37 & 24 & 115.8 & 115.8 & 100.00\% & yes \\
-Grid-5x5 & 1.50 & 6 & 37 & 24 & 145.2 & 145.2 & 100.00\% & yes \\
-Grid-5x5 & 1.50 & 8 & 37 & 24 & 167.8 & 167.8 & 100.00\% & yes \\
+Ring-30 & 1.10 & 2 & 16 & 0 & 155.9 & 0.0 & n/a\% & no \\
+Ring-30 & 1.10 & 4 & 16 & 0 & 310.7 & 0.0 & n/a\% & no \\
+Ring-30 & 1.10 & 6 & 16 & 0 & 464.4 & 0.0 & n/a\% & no \\
+Ring-30 & 1.10 & 8 & 16 & 0 & 531.6 & 0.0 & n/a\% & no \\
+Ring-30 & 1.25 & 2 & 16 & 10 & 155.9 & 67.2 & 232.09\% & no \\
+Ring-30 & 1.25 & 4 & 16 & 10 & 310.7 & 133.5 & 232.78\% & no \\
+Ring-30 & 1.25 & 6 & 16 & 10 & 464.4 & 166.5 & 278.93\% & no \\
+Ring-30 & 1.25 & 8 & 16 & 10 & 531.6 & 166.5 & 319.28\% & no \\
+Ring-30 & 1.50 & 2 & 16 & 10 & 155.9 & 67.2 & 232.09\% & no \\
+Ring-30 & 1.50 & 4 & 16 & 10 & 310.7 & 133.5 & 232.78\% & no \\
+Ring-30 & 1.50 & 6 & 16 & 10 & 464.4 & 194.7 & 238.55\% & no \\
+Ring-30 & 1.50 & 8 & 16 & 10 & 531.6 & 250.4 & 212.30\% & no \\
+Ring-30 & 2.00 & 2 & 16 & 11 & 155.9 & 111.0 & 140.44\% & no \\
+Ring-30 & 2.00 & 4 & 16 & 11 & 310.7 & 177.6 & 174.96\% & no \\
+Ring-30 & 2.00 & 6 & 16 & 11 & 464.4 & 243.7 & 190.58\% & no \\
+Ring-30 & 2.00 & 8 & 16 & 11 & 531.6 & 299.8 & 177.31\% & no \\
+Grid-5x5 & 1.10 & 2 & 37 & 7 & 134.5 & 18.2 & 740.55\% & no \\
+Grid-5x5 & 1.10 & 4 & 37 & 7 & 203.2 & 32.0 & 634.01\% & no \\
+Grid-5x5 & 1.10 & 6 & 37 & 7 & 268.5 & 39.7 & 676.88\% & no \\
+Grid-5x5 & 1.10 & 8 & 37 & 7 & 319.8 & 39.7 & 806.25\% & no \\
+Grid-5x5 & 1.25 & 2 & 37 & 8 & 134.5 & 44.7 & 301.09\% & no \\
+Grid-5x5 & 1.25 & 4 & 37 & 8 & 203.2 & 60.9 & 333.33\% & no \\
+Grid-5x5 & 1.25 & 6 & 37 & 8 & 268.5 & 71.8 & 374.02\% & no \\
+Grid-5x5 & 1.25 & 8 & 37 & 8 & 319.8 & 74.7 & 428.20\% & no \\
+Grid-5x5 & 1.50 & 2 & 37 & 24 & 134.5 & 67.9 & 198.19\% & no \\
+Grid-5x5 & 1.50 & 4 & 37 & 24 & 203.2 & 115.8 & 175.43\% & no \\
+Grid-5x5 & 1.50 & 6 & 37 & 24 & 268.5 & 145.2 & 184.88\% & no \\
+Grid-5x5 & 1.50 & 8 & 37 & 24 & 319.8 & 167.8 & 190.61\% & no \\
 Grid-5x5 & 2.00 & 2 & 37 & 36 & 134.5 & 134.5 & 100.00\% & yes \\
 Grid-5x5 & 2.00 & 4 & 37 & 36 & 203.2 & 203.2 & 100.00\% & yes \\
-Grid-5x5 & 2.00 & 6 & 37 & 36 & 262.8 & 262.8 & 100.00\% & yes \\
-Grid-5x5 & 2.00 & 8 & 37 & 36 & 305.8 & 305.8 & 100.00\% & yes \\
+Grid-5x5 & 2.00 & 6 & 37 & 36 & 268.5 & 262.8 & 102.16\% & no \\
+Grid-5x5 & 2.00 & 8 & 37 & 36 & 319.8 & 305.8 & 104.57\% & no \\
 \bottomrule
 \end{tabular}
 \end{adjustbox}

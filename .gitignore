@@ -20,6 +20,10 @@ dist/
 # Raw trace dumps (not distributed)
 data/rocketfuel/*.cch
 
+# Downloaded CI artifact bundles (local scratch; promoted content is tracked
+# under results/canonical/ and results/evidence/)
+ci-run-results/
+
 # Local drafts & manuscripts (strictly local)
 latex/
 docx/

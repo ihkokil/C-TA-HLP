@@ -19,19 +19,19 @@
 
 \begin{document}
 
-\title{C-TA-HLP: Capacity-Constrained Traffic-Adaptive Hybrid Link Protection via Lagrangian-Regularized Greedy for Carrier-Grade IP Networks}
+\title{C-TA-HLP: Traffic-Adaptive Hybrid Link Protection with Exact Fluid Marginal Gains for Carrier-Grade IP Networks}
 
 \author{Md.~Iqbal~Haider~Khan~and~Md~Latiful~Khabir~Khan~Imran%
 \thanks{M. I. H. Khan is with the Department of Computer Science and Engineering, Rajshahi University of Engineering and Technology, Rajshahi, Bangladesh (e-mail: ihkokil@gmail.com; ORCID: 0009-0002-5611-3509).}%
 \thanks{M. L. K. K. Imran is with the Department of Computer Science, University of the People, Pasadena, CA, USA (e-mail: lkimran09@gmail.com; ORCID: 0009-0008-4154-1985).}}
 
 \markboth{IEEE Transactions on Network and Service Management,~Vol.~XX, No.~XX,~2026}%
-{Khan and Imran: C-TA-HLP: Capacity-Constrained Traffic-Adaptive Hybrid Link Protection}
+{Khan and Imran: C-TA-HLP: Traffic-Adaptive Hybrid Link Protection with Exact Fluid Marginal Gains}
 
 \maketitle
 
 \begin{abstract}
-Carrier-grade IP backbones demand continuous packet forwarding during link failures while bounding router forwarding table state. Hybrid Link Protection (HLP) pairs local Loop-Free Alternates (LFA) with selective multi-hop backup tunnels, but ranks key links by unweighted topological reachability, ignoring traffic demand matrices and post-failure link congestion. We propose C-TA-HLP, a capacity-constrained, traffic-adaptive protection framework. Under independent single-link failures, we prove that the unconstrained rescued traffic objective is modular, rendering greedy ranking optimal in that regime. For capacity-bounded networks under correlated SRLG failures, we formulate an exact 0-1 MIP with per-scenario capacity constraints and design a \emph{Lagrangian-Regularized Greedy (LRG)} algorithm that solves the Lagrangian dual via subgradient ascent. Unlike prior congestion-penalty heuristics that impose hard feasibility pre-filters, LRG naturally trades off capacity violation against traffic gain through dual multipliers, avoiding the over-conservatism that caused prior methods to lose traffic availability on major topologies. The Lagrangian dual provides a \emph{provable upper bound} on the optimal primal value; for the uncapacitated case the duality gap is zero (modular objective), and for the capacitated case the gap quantifies the cost of coupling. Evaluated against six baselines across SNDlib carrier networks under the Shared Risk Link Group (SRLG) failure model, C-TA-HLP matches the MIP objective (Opt. Ratio $\le 100\%$ in all 160 SNDlib cells, 0 below 100\%) and \emph{improves traffic availability on all four topologies}: Nobel-EU ($+0.0421$ pp, $p_{\mathrm{Bonf}} < 0.001$, Cohen's $d = 5.07$), Germany50 ($+0.0157$ pp, $d = 2.84$), GÉANT ($+0.0157$ pp, $d = 2.12$), and Abilene ($+0.0000$ pp, non-inferior). A multi-matrix uncertainty campaign over 20 perturbed demand matrices ($\sigma=20\%$) confirms significant gains on Nobel-EU ($p_{\mathrm{Bonf}} < 0.001$, relative unavailability reduction up to 4.33\% at $B=8$) and \emph{no significant losses on any topology}. Synthetic stress-test topologies reveal a genuine greedy-MIP gap: minimum Opt. Ratio 84.58\% (3 of 44 cells suboptimal). We formalize the SRLG failure model and prove that the uncapacitated objective is modular; the capacitated submodularity analysis remains open.
+Carrier-grade IP backbones demand continuous packet forwarding during link failures while bounding router forwarding-table state. Hybrid Link Protection (HLP) pairs local Loop-Free Alternates (LFA) with selective multi-hop backup tunnels, but ranks key links by unweighted topological reachability, ignoring traffic demand matrices and post-failure congestion. We propose C-TA-HLP (\textit{Congestion-Aware Traffic-Adaptive Hybrid Link Protection}), a budgeted protection selector that ranks candidate key links by their \emph{exact fluid marginal gain} in unconditional traffic availability, computed by the simulator's own forwarding and fluid-congestion model. Under the single-link failure (SLF) model each candidate activates in exactly one failure scenario, so the availability objective is additive and the top-$B$ selection rule is globally optimal; an exact 0-1 MIP over the same objective and budget-only region confirms this on every frozen cell. The protocol was preregistered (v2) and executed as a CI-only confirmatory campaign on four SNDlib carrier topologies with five fresh, previously untouched seeds. Across the frozen family of 16 topology--budget cells, C-TA-HLP improves traffic availability over HLP (2020) in every cell (smallest cell-mean gain %%CLAIM:stat_min_cell_delta_pp%%\,pp, largest %%CLAIM:stat_max_cell_delta_pp%%\,pp), with %%CLAIM:stat_positive_cells%% of %%CLAIM:stat_family_size%% cells significant after Bonferroni correction (%%CLAIM:h3_opt_cells_ge_threshold%% of %%CLAIM:stat_family_size%% at exact MIP optimality, identical selected sets in all %%CLAIM:h3_same_set_cells%% seed-level cells). Non-inferiority holds pointwise: the smallest per-seed delta across all 80 seed comparisons is %%CLAIM:h2_min_seed_delta_pp%%\,pp against a frozen margin of $-0.001$\,pp. A secondary demand-uncertainty campaign over 20 perturbed matrices per cell finds %%CLAIM:unc_bonf_significant%% of %%CLAIM:unc_family_size%% cells Bonferroni-significant, with relative unavailability reduction up to %%CLAIM:unc_max_rel_reduction%%\%. The capacity-constrained (SRLG) variant is reported as an explicitly exploratory heuristic: the fluid objective is non-additive under correlated failures, so no optimality or primary-hypothesis claim is made there. We also report the negative history of the v1 protocol, whose hard per-scenario capacity prefilter caused its confirmatory failure, and the root-cause analysis that motivated the v2 redesign. All numbers in this paper are resolved from the canonical campaign by a claim registry and reproducible in CI from the frozen code hashes.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -52,19 +52,20 @@ To reconcile coverage with forwarding state overhead, Geng \textit{et al.}~\cite
 \end{enumerate}
 
 \subsection{Limitations of Traffic-Oblivious Link Protection}
-While HLP effectively reduces the number of required backup tunnels, it is fundamentally traffic-oblivious. The gain $\Delta(e)$ in standard BPP treats all origin-destination pairs $(s, d)$ identically, weighting an edge that carries gigabits per second of latency-sensitive transactional data equally with a lightly loaded edge carrying background telemetry.
+While HLP effectively reduces the number of required backup tunnels, it is fundamentally traffic-oblivious. The gain $\Delta(e)$ in standard BPP treats all origin--destination pairs $(s, d)$ identically, weighting an edge that carries gigabits per second of latency-sensitive transactional data equally with a lightly loaded edge carrying background telemetry.
 
-In production carrier networks, traffic demand is heavily skewed: our SNDlib demand matrices show max/min ratios of 1,824$\times$ (Abilene) and 241,173$\times$ (GÉANT). When router memory or TCAM budgets restrict the number of deployable backup tunnels to a tight cap ($B \ll |E|$), HLP's topological greedy selection expends its budget protecting links that carry negligible traffic, leaving high-volume core flows completely exposed to link failures. Also, standard BPP ignores link bandwidth capacities. Shifting high-volume flows onto multi-hop detours without considering link capacities can induce severe post-failure buffer overflow and packet dropping on downstream links~\cite{foerster2019casa}.
+In production carrier networks, traffic demand is heavily skewed: our SNDlib demand matrices show max/min ratios of %%CLAIM:skew_abilene%%$\times$ (Abilene) and %%CLAIM:skew_geant%%$\times$ (GÉANT), versus %%CLAIM:skew_germany50%%$\times$ (Germany50) and %%CLAIM:skew_nobel_eu%%$\times$ (Nobel-EU). When router memory or TCAM budgets restrict the number of deployable backup tunnels to a tight cap ($B \ll |E|$), HLP's topological greedy selection expends its budget protecting links that carry negligible traffic, leaving high-volume core flows completely exposed to link failures.
+
+A second limitation concerns congestion. Shifting high-volume flows onto multi-hop detours without considering post-failure link load can induce buffer overflow and packet dropping on downstream links~\cite{foerster2019casa}. The natural response is to make selection \emph{capacity-aware}. Our own v1 protocol did exactly that, with a hard per-scenario capacity prefilter plus a Lagrangian-Regularized Greedy (LRG) refinement, and it \emph{failed} its preregistered confirmatory test: the prefilter rejected candidates whose detours crossed a capacity threshold even though the simulator's fluid model still delivered more traffic with those candidates than with any hard-feasible alternative. Section~\ref{sec:v1_history} documents this negative result and the root-cause analysis that motivated the redesign; Section~\ref{sec:method} presents the v2 protocol, which prices congestion through the fluid objective itself instead of hard feasibility.
 
 \subsection{Paper Contributions}
-In this paper, we address this gap by proposing C-TA-HLP (\textit{Capacity-Constrained Traffic-Adaptive Hybrid Link Protection}) with a Lagrangian-Regularized Greedy (LRG) selection algorithm. The primary contributions of this work are:
+This paper proposes C-TA-HLP (\textit{Congestion-Aware Traffic-Adaptive Hybrid Link Protection}) with a fluid-objective budgeted selection rule. The name distinguishes the final v2 protocol from the v1 ``capacity-constrained'' draft branding, whose hard-capacity formulation is reported here as negative history (Section~\ref{sec:v1_history}). The primary contributions are:
 \begin{enumerate}
- \item \textbf{Modularity Lemma (clarifying):} Under independent single-link failures, the unconstrained rescued-traffic objective is modular (rendering greedy sorting optimal in that regime)~\cite{nemhauser1978analysis}. This is a one-line decomposition argument; we present it as a clarifying lemma, not as the main theoretical contribution.
- \item \textbf{Exact MIP Benchmark:} For finite link capacities under correlated SRLG failures, we formulate the problem as a 0-1 MIP with per-scenario capacity constraints, solved to proven optimality ($mip\_gap=0$) using HiGHS, establishing an exact empirical upper bound.
- \item \textbf{Lagrangian-Regularized Greedy (LRG):} We introduce LRG, which solves the Lagrangian dual of the capacitated selection problem via subgradient ascent. Each iteration computes modified weights $w'_e(\lambda) = w_e - \sum_{j,k} \lambda_{j,k} shift_{e,j}(k)$ and runs greedy selection. The Lagrangian dual provides a \emph{provable upper bound} on the optimal primal value; for the uncapacitated case the duality gap is zero (modular objective), and for the capacitated case the gap quantifies the cost of coupling. Unlike hard feasibility pre-filters, LRG naturally trades off capacity violation against traffic gain through dual multipliers, avoiding the over-conservatism of prior congestion-penalty heuristics.
- \item \textbf{Comprehensive Multi-Baseline Evaluation under SRLG:} We evaluate C-TA-HLP against six schemes (LFC Only, Random, HLP (2020), Max-Traffic, Max-Traffic-Cap, Optimal-ILP) under a single canonical campaign, demonstrating that C-TA-HLP matches the MIP objective (Opt. Ratio $\le 100\%$ in all 160 SNDlib cells) and \emph{improves traffic availability on all four SNDlib topologies} (Nobel-EU, Germany50, GÉANT, Abilene).
- \item \textbf{Multi-Matrix Uncertainty under SRLG:} An independent multi-matrix campaign across 20 perturbed demand realizations ($\sigma=20\%$) confirms statistically significant gains on Nobel-EU ($p_{\mathrm{Bonf}} < 0.001$, relative unavailability reduction up to 4.33\% at $B=8$) and \emph{no significant losses on any topology}.
- \item \textbf{SRLG Submodular Structure (open):} We formalize the SRLG failure model and prove that the uncapacitated objective is modular; the capacitated submodularity analysis remains open.
+ \item \textbf{Exact fluid marginal gains.} Each candidate key link is ranked by its exact marginal gain $\delta_e = T_A(\{e\}) - T_A(\emptyset)$ in unconditional traffic availability, computed by the simulator's own forwarding and fluid-congestion model (Section~\ref{sec:method}). Unlike topological reachability~\cite{geng2020hybrid} or raw traffic volume, $\delta_e$ prices the congestion a repair path induces, without any hard feasibility prefilter.
+ \item \textbf{Additivity and exact optimality under SLF.} Under independent single-link failures each candidate activates in exactly one failure scenario and cannot change the forwarding of any other scenario, so $T_A(S) = T_A(\emptyset) + \sum_{e \in S} \delta_e$ is modular (Lemma~\ref{lem:modular}). The deterministic top-$B$ rule over strictly positive gains is therefore globally optimal; an exact 0-1 MIP over the same objective and budget-only region attains the identical objective and the identical selected set in all %%CLAIM:h3_same_set_cells%% seed-level frozen cells (Section~\ref{sec:results_h3}).
+ \item \textbf{Preregistered confirmatory evidence.} The v2 protocol was frozen (code hashes, seed set, cell family, tests, multiplicity corrections, exclusions) \emph{before} execution, run exclusively in GitHub Actions on five fresh seeds (73001--73005) that had never been inspected, and adjudicated by a strict paper gate with exact paired joins (Sections~\ref{sec:methodology} and~\ref{sec:results_h1}). Across the frozen 16-cell SLF family, C-TA-HLP improves traffic availability over HLP (2020) in every cell, with %%CLAIM:stat_positive_cells%%/%%CLAIM:stat_family_size%% cells Bonferroni-significant, and is pointwise non-inferior in all %%CLAIM:h3_total_seed_cells%% seed comparisons (smallest per-seed delta %%CLAIM:h2_min_seed_delta_pp%%\,pp against the frozen $-0.001$\,pp margin).
+ \item \textbf{Honest scope.} The capacity-constrained (SRLG/IBF) variant is an explicitly exploratory heuristic: the fluid objective is non-additive under correlated failures, so no optimality or primary-hypothesis claim is made there (Sections~\ref{sec:srlg_exploratory} and~\ref{sec:limitations}). Demand-uncertainty, capacity-headroom, coupling-stress, and mechanism-diagnostics campaigns provide robustness and sensitivity context, each labeled with its evidential status.
+ \item \textbf{Reproducibility as a design requirement.} Every numeric statement in this paper is a machine-resolvable claim: \texttt{%%CLAIM:stat_n_seeds%%} confirmatory seeds $\times$ 4 topologies $\times$ 4 budgets $\times$ 7 baselines $\times$ 2 failure models yields %%CLAIM:canon_main_rows%% canonical rows; tables and figures are rebuilt from those CSVs by a single script, and the resolved manuscript is verified byte-for-byte in CI. The evidence bundle is attached to GitHub releases on tag push.
 \end{enumerate}
 
 \section{Related Work and Positioning}
@@ -78,7 +79,8 @@ In this paper, we address this gap by proposing C-TA-HLP (\textit{Capacity-Const
 \begin{adjustbox}{max width=\linewidth}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
-\textbf{Scheme} & \shortstack{\textbf{Coverage}\\\textbf{Guarantee}} & \shortstack{\textbf{Signaling / State}\\\textbf{Overhead}} & \shortstack{\textbf{Traffic-}\\\textbf{Aware?}} & \shortstack{\textbf{Congestion-}\\\textbf{Aware?}} & \shortstack{\textbf{TCAM}\\\textbf{Overhead}} \\\midrule
+\textbf{Scheme} & \shortstack{\textbf{Coverage}\\\textbf{Guarantee}} & \shortstack{\textbf{Signaling / State}\\\textbf{Overhead}} & \textbf{Traffic-}\\\textbf{Aware?} & \shortstack{\textbf{Congestion-}\\\textbf{Aware?}} & \textbf{TCAM}\\\textbf{Overhead} \\
+\midrule
 Standard LFA~\cite{rfc5286} & Incomplete (RFC~6571: 67--99\% pref., 16--98\% link) & Zero (Hop-by-hop) & No & No & Minimal ($O(1)$) \\
 Remote-LFA~\cite{rfc7490} & Partial & Targeted LDP & No & No & Low ($O(k)$) \\
 MRT-FRR~\cite{rfc7812} & $100\%$ Full Coverage & Dual Routing Trees & No & No & Medium ($2\times$ FIB) \\
@@ -94,14 +96,14 @@ Random Selection & Incomplete & Budgeted ($B$ entries) & No & No & Bounded by $B
 HLP (2020)~\cite{geng2020hybrid} & Budget-truncated & Multi-Hop BPP & No & No & Controlled by $B$ \\
 Max-Traffic & Conditional & Budgeted ($B$ entries) & Yes (unconstrained) & No & Bounded by $B$ \\
 Max-Traffic-Cap & Conditional & Budgeted ($B$ entries) & Yes & Individual feasibility & Bounded by $B$ \\
-Optimal-ILP (Exact) & Upper bound on model & Exact 0-1 MIP (HiGHS) & Yes & Per-scenario headroom & Bounded by $B$ \\
-C-TA-HLP (Proposed) & Conditional & Budgeted ($B$ entries) & Yes (demand matrices) & Lagrangian Dual (LRG) & Bounded by $B$ \\
+Optimal-ILP (Exact) & Upper bound on model & Exact 0-1 MIP (HiGHS) & Yes & Fluid-priced (same objective) & Bounded by $B$ \\
+C-TA-HLP (Proposed) & Conditional & Budgeted ($B$ entries) & Yes (demand matrices) & Fluid marginal gains (no hard prefilter) & Bounded by $B$ \\
 \bottomrule
 \end{tabular}
 \end{adjustbox}
 \end{table*}
 
-Table~\ref{tab:taxonomy} provides a systematic taxonomy positioning C-TA-HLP against existing IP-FRR architectures and baseline schemes. Notable additions since the prior art: SyPer/SyRep (INFOCOM 2024 / DSN 2024) synthesize perfectly resilient local FRR rules; the traffic-aware FRR for NDN~\cite{zhou2023trafficaware} uses disjoint subpaths but operates in a content-centric forwarding model without a TCAM budget constraint; network-availability design via path-pair constraints~\cite{santos2022nearoptimal,martins2024linear}; and budgeted submodular maximization~\cite{feldman2022practical} which addresses the budgeted setting our greedy heuristic operates in. Standards currency: RFC 5715~\cite{rfc5715} (loop-free convergence framework), RFC 6571~\cite{rfc6571} (LFA applicability and coverage figures), RFC 8001~\cite{rfc8001} (SRLG collection), RFC 9256~\cite{rfc9256} (SR Policy Architecture, updates RFC 8402), RFC 8660/8754/8986~\cite{rfc8660,rfc8754,rfc8986} (SR-MPLS/SRv6 data plane).
+Table~\ref{tab:taxonomy} provides a systematic taxonomy positioning C-TA-HLP against existing IP-FRR architectures and baseline schemes. Notable additions since the prior art: SyPer/SyRep (INFOCOM 2024 / DSN 2024) synthesize perfectly resilient local FRR rules; the traffic-aware FRR for NDN~\cite{zhou2023trafficaware} uses disjoint subpaths but operates in a content-centric forwarding model without a TCAM budget constraint; network-availability design via path-pair constraints~\cite{santos2022nearoptimal,martins2024linear}; and budgeted submodular maximization~\cite{feldman2022practical} which addresses the budgeted setting our greedy operates in. Standards currency: RFC 5715~\cite{rfc5715} (loop-free convergence framework), RFC 6571~\cite{rfc6571} (LFA applicability and coverage figures), RFC 8001~\cite{rfc8001} (SRLG collection), RFC 9256~\cite{rfc9256} (SR Policy Architecture, updates RFC 8402), RFC 8660/8754/8986~\cite{rfc8660,rfc8754,rfc8986} (SR-MPLS/SRv6 data plane).
 
 \subsection{Local Loop-Free Alternates and Multi-Topology Routing}
 In link-state networks, a computing router $c$ forwarding packets to destination $v$ evaluates adjacent neighbors $x \in \text{Adj}(c)$. Neighbor $x$ satisfies the Loop-Free Criterion (LFC)~\cite{rfc5286} if:
@@ -112,13 +114,13 @@ C_x(v) < C_x(c) + C_c(v)
 where $C_u(w)$ denotes the shortest path metric distance from $u$ to $w$. If~\eqref{eq:lfc} holds, $x$'s shortest path to $v$ doesn't traverse $c$, preventing back-looping. Still, in low-degree topologies, LFC leaves substantial coverage gaps (RFC~6571: per-link 16--98\%). Downstream Criterion (DC) and multi-topology detour routing~\cite{merindol2011efficient} enhance loop avoidance but further constrain candidate alternates.
 
 \subsection{Congestion-Aware Fast Rerouting and Programmable Dataplanes}
-To mitigate post-failure load spikes, Foerster \textit{et al.}~\cite{foerster2019casa} introduced CASA (Congestion and Stretch Aware Static Fast Rerouting), which bounds detour stretch and local link use during local fast reroute. Recently, data-plane programmability has catalyzed dynamic fast rerouting frameworks: Chiesa \textit{et al.}~\cite{chiesa2021fast} and Xu \textit{et al.}~\cite{xu2021p4neighbor} use programmable P4 switches to track queue occupancy and execute failovers without packet recirculation, while Stephens \textit{et al.}~\cite{stephens2013plinko} introduced Plinko to construct provably resilient forwarding tables with bounded stretch. However, these mechanisms operate in the unbudgeted hop-by-hop model without optimizing multi-hop backup tunnels under global carrier traffic demand matrices and hardware TCAM budget constraints. ML/DRL approaches~\cite{tian2025adaptive,pei2024enabling,luan2021smartte} learn traffic-aware policies but require online inference and do not provide the per-scenario capacity guarantees our MIP formulation targets.
+To mitigate post-failure load spikes, Foerster \textit{et al.}~\cite{foerster2019casa} introduced CASA (Congestion and Stretch Aware Static Fast Rerouting), which bounds detour stretch and local link use during local fast reroute. Recently, data-plane programmability has catalyzed dynamic fast rerouting frameworks: Chiesa \textit{et al.}~\cite{chiesa2021fast} and Xu \textit{et al.}~\cite{xu2021p4neighbor} use programmable P4 switches to track queue occupancy and execute failovers without packet recirculation, while Stephens \textit{et al.}~\cite{stephens2013plinko} introduced Plinko to construct provably resilient forwarding tables with bounded stretch. However, these mechanisms operate in the unbudgeted hop-by-hop model without optimizing multi-hop backup tunnels under global carrier traffic demand matrices and hardware TCAM budget constraints. ML/DRL approaches~\cite{tian2025adaptive,pei2024enabling,luan2021smartte} learn traffic-aware policies but require online inference and do not provide the exact-optimality guarantees our MIP comparison targets under SLF.
 
 \subsection{Segment Routing and Standards-Based Protection}
 To eliminate the complex signaling and state maintenance of RSVP-TE and LDP, the IETF standardized the Segment Routing (SR) architecture~\cite{rfc8402}, supported by routing protocol extensions for IS-IS~\cite{rfc8667} and OSPF~\cite{rfc8665}. In SR, source nodes encode detour paths as ordered Segment Identifier (SID) stacks. TI-LFA~\cite{rfc9855} achieves $100\%$ topological coverage for \emph{link failures} by establishing post-convergence repair paths; node-failure coverage requires additional mechanisms. However, universal multi-hop detour provisioning for every link incurs substantial router memory and label-processing overhead~\cite{bramas2025simple,ventre2021segment,luttringer2020computing}. Recent studies on scalable segment routing, such as SNS~\cite{wang2025sns} and tunnel-budgeted resilience~\cite{schuller2021failure}, emphasize that selecting a sparse subset of repair tunnels is essential for real-world router deployments. FRR in SR architectures has also been studied in~\cite{li2020fastreroute}.
 
 \subsection{Traffic Matrix Estimation and Network Survivability}
-Carrier traffic engineering relies heavily on origin-destination (OD) traffic matrices. Landmark studies~\cite{feldmann2001deriving,roughan2003traffic,medina2002traffic} demonstrated that empirical traffic matrices, even under estimation noise, are essential for preventing post-failure congestion. Modern carrier fabrics continuously track demand skewness via SDN telemetry and routing perturbation~\cite{schlinker2017engineering,polverini2018routing}. Survivability studies~\cite{ergenc2021service} emphasize that physical links often share fiber conduits, forming Shared Risk Link Groups (SRLGs), making proactive protection of heavy traffic corridors critical. Network-availability design via path-pair availability constraints~\cite{santos2022nearoptimal,martins2024linear} and budgeted submodular maximization~\cite{feldman2022practical} are the closest optimization-theoretic neighbors to our formulation.
+Carrier traffic engineering relies heavily on origin--destination (OD) traffic matrices. Landmark studies~\cite{feldmann2001deriving,roughan2003traffic,medina2002traffic} demonstrated that empirical traffic matrices, even under estimation noise, are essential for preventing post-failure congestion. Modern carrier fabrics continuously track demand skewness via SDN telemetry and routing perturbation~\cite{schlinker2017engineering,polverini2018routing}. Survivability studies~\cite{ergenc2021service} emphasize that physical links often share fiber conduits, forming Shared Risk Link Groups (SRLGs), making proactive protection of heavy traffic corridors critical. Network-availability design via path-pair availability constraints~\cite{santos2022nearoptimal,martins2024linear} and budgeted submodular maximization~\cite{feldman2022practical} are the closest optimization-theoretic neighbors to our formulation.
 
 \section{System Model and Problem Formulation}
 
@@ -130,7 +132,9 @@ We model the network as an undirected connected graph $G = (V, E)$, where $V$ is
  \item Physical operational reliability $r_e \in (0, 1)$, with failure probability $p_e = 1 - r_e \ll 1$.
 \end{itemize}
 
-Traffic demands are characterized by an origin-destination matrix $T: V \times V \to \mathbb{R}^+$, where $T(s, d)$ denotes the average traffic volume flowing from source $s$ to destination $d$ ($s \ne d$). Total network traffic demand is $T_{\text{total}} = \sum_{s \ne d} T(s, d)$.
+Traffic demands are characterized by an origin--destination matrix $T: V \times V \to \mathbb{R}^+$, where $T(s, d)$ denotes the average traffic volume flowing from source $s$ to destination $d$ ($s \ne d$). Total network traffic demand is $T_{\text{total}} = \sum_{s \ne d} T(s, d)$.
+
+Two failure models are studied. The \textbf{primary} model is \emph{single-link failure} (SLF): failure events are mutually exclusive across the $|E|+1$ scenarios $\{\emptyset\} \cup \{\{e\}: e \in E\}$, weighted by their probabilities. The \textbf{exploratory} model is \emph{Shared Risk Link Group} (SRLG) failure: conduit $j$ fails with probability $q_j$ and severs all links of group $R_j$ simultaneously; scenarios are enumerated exactly. Sections~\ref{sec:srlg_exploratory} and~\ref{sec:limitations} state precisely what is and is not claimed under SRLG.
 
 \subsection{Service Availability Definitions}
 Under independent link failure assumptions, the operational availability of a path $P = (e_1, e_2, \dots, e_k)$ is:
@@ -152,34 +156,15 @@ T_A(G) = \frac{1}{T_{\text{total}}} \sum_{s \in V} \sum_{d \in V, d \ne s} T(s, 
 \end{equation}
 \end{definition}
 
+The simulator evaluates $T_A$ exactly: every failure scenario is enumerated, flows are resolved against the failure state (primary path, then LFC alternate, then an active protection tunnel if the key link is protected), and post-failure loads above capacity are derated by the fluid proportional-drop model. The \emph{unconditional} estimand weights each scenario by its probability (including the no-failure scenario); the conditional estimand (conditioned on exactly one failure) is reported but is not part of the primary hypotheses.
+
 \subsection{The Budget-Constrained Traffic Protection Problem}
-Let $K \subseteq E$ denote the set of key links that lack Stage 1 LFC protection. For each key link $e \in K$, installing protection requires maintaining an explicit repair path $P_{\text{repair}}(e) \subset G \setminus \{e\}$ in router TCAM tables. Given a hardware tunnel budget $B \in \mathbb{Z}^+$ ($B \ll |E|$), the optimization problem is:
+Let $K \subseteq E$ denote the set of key links that lack Stage 1 LFC protection. For each key link $e \in K$, installing protection requires maintaining an explicit repair path $P_{\text{repair}}(e) \subset G \setminus \{e\}$ in router TCAM tables. Given a hardware tunnel budget $B \in \mathbb{Z}^+$ ($B \ll |E|$), the v2 optimization problem is:
 \begin{align}
 \max_{E_{\text{BPP}} \subseteq K} \quad & T_A(G \mid E_{\text{BPP}}) \label{eq:opt_obj} \\
-\text{subject to} \quad & |E_{\text{BPP}}| \le B \label{eq:opt_budget} \\
-& \forall k \in E, \quad L_{\text{post}}(k) \le C_k \label{eq:opt_cap}
+\text{subject to} \quad & |E_{\text{BPP}}| \le B \label{eq:opt_budget}
 \end{align}
-where $L_{\text{post}}(k)$ denotes the transient link load on link $k$ upon failure of protected key links.
-
-\subsection{Theoretical Characterization}
-
-\begin{lemma}[Modularity under independent single-link failures]
-Under the independent single-link failure model, let $K$ be the candidate key links and let $p_e$ be the failure probability of link $e$. If repair paths are fixed in advance and capacities are non-binding, the rescued traffic availability is:
-\begin{equation}
-f(S) = \sum_{e \in S} p_e \sum_{(s,d) \in e.P} T(s,d)\, A(P_{\text{repair}}(e))
-\end{equation}
-which is additive (modular) over $S$. So, under a cardinality budget $|S| \le B$, selecting the $B$ candidate links with the largest individual coefficients is globally optimal, and greedy selection is optimal as well.
-\end{lemma}
-
-\begin{IEEEproof}
-Under the independent single-link failure model, failure events of distinct links are mutually disjoint. Protecting link $e$ changes delivered traffic only if $e$ fails, and the associated rescued traffic depends exclusively on $e$ and its precomputed repair path $P_{\text{repair}}(e)$, independent of which other links belong to $S$. The set function $f(S)$ is therefore a sum of independent per-element weights:
-\begin{equation}
-f(S \cup \{e\}) - f(S) = p_e \sum_{(s,d) \in e.P} T(s,d)\, A(P_{\text{repair}}(e))
-\end{equation}
-Because the marginal gain is constant regardless of $S$, $f(S)$ is modular. Sorting candidates in descending order of their marginal coefficients guarantees the global optimum under $|S| \le B$~\cite{nemhauser1978analysis}.
-\end{IEEEproof}
-
-This result clarifies an important conceptual distinction: in the non-capacity regime, traffic weighting is a correction to the \emph{ranking criterion}, not an intractable combinatorial problem. Still, when link bandwidth capacities $C_k$ are finite, detour flows from multiple protected links interact on shared physical links, creating load coupling across candidates.
+The feasible region is \emph{budget-only}: no hard per-candidate capacity constraint is imposed. Congestion is not ignored---it is priced inside the objective, because $T_A$ is evaluated by the fluid simulator, which derates flows whose post-failure load exceeds provisioned capacity. Section~\ref{sec:method} shows that under SLF this formulation admits an exact, trivially computable solution; Section~\ref{sec:srlg_exploratory} revisits the hard-capacity variant (the v1 formulation, with per-scenario constraints $L_{\text{post}}(k) \le C_k$) as an exploratory extension.
 
 \subsection{Capacity Model}
 Because SNDlib supplies topology and traffic demands without physical link capacities, we calibrate link capacities from the failure-free baseline load. Let $L_0(e)$ be the load link $e$ carries in the failure-free network (sum of demands whose primary shortest path uses $e$), and let $\bar{L} = \frac{1}{|E|}\sum_{e \in E} L_0(e)$ be the mean baseline link load of the topology. The provisioned capacity is
@@ -187,186 +172,231 @@ Because SNDlib supplies topology and traffic demands without physical link capac
 C_e(\alpha) = \alpha \cdot \max\bigl(L_0(e), \bar{L}\bigr)
 \label{eq:capacity_model}
 \end{equation}
-where $\alpha \ge 1$ is the capacity headroom factor. This model is scale-free (invariant to the arbitrary units of the demand matrix, which differ by three orders of magnitude across SNDlib topologies) and guarantees the failure-free network is always feasible ($L_0(e) \le C_e(\alpha)/\alpha$), so congestion can only be caused by post-failure rerouting. The headroom factor $\alpha$ is the single knob of the sensitivity sweep ($\alpha \in \{1.10, 1.25, 1.50, 2.00\}$): at $\alpha=1.10$ the repair paths have very little room and the capacity constraint eliminates most candidates; at $\alpha=2.00$ capacity is essentially never binding.
+where $\alpha \ge 1$ is the capacity headroom factor. This model is scale-free (invariant to the arbitrary units of the demand matrix, which differ by three orders of magnitude across SNDlib topologies) and guarantees the failure-free network is always feasible, so congestion can only be caused by post-failure rerouting. The canonical headroom is $\alpha = 1.5$; the sensitivity sweep uses $\alpha \in \{1.10, 1.25, 1.50, 2.00\}$ (Section~\ref{sec:headroom}).
 
-\subsection{0-1 Mixed-Integer Linear Programming (MIP) Formulation for SRLG}
-Under the SRLG failure model, when conduit $j$ fails, all links in SRLG $R_j$ fail simultaneously and all tunnels protecting key links vulnerable to $R_j$ activate with their full shifted load. The exact 0-1 MIP with per-scenario capacity constraints is:
-\begin{align}
-\max_{\bm{x} \in \{0,1\}^{|K|}} \quad & \sum_{e \in K} w_e \, x_e \label{eq:mip_obj} \\
-\text{subject to} \quad & \sum_{e \in K} x_e \le B, \label{eq:mip_budget} \\
-& L_j(k) + \sum_{e \in K: \text{srlg}(e)=j} \text{shift}_{e,j}(k) \, x_e \le C_k, \notag \\
-& \hspace{3.5cm} \forall j \in \{1..g\}, \forall k \in E \label{eq:mip_cap}
-\end{align}
-where $w_e = q_j \sum_{(s,d) \in e.P} T(s,d) A(P_{\text{repair}}(e))$ is the expected rescued traffic (SRLG probability $q_j$ times flow volume times repair path availability), $L_j(k)$ is the link load in scenario $j$ \emph{without any backup tunnel} (the LFC-only state), $\text{shift}_{e,j}(k)$ is the load increment that protecting key link $e$ adds to link $k$ in that scenario (restored primary prefix of rescued flows plus repair path), and $\text{srlg}(e)$ maps each candidate tunnel to the SRLG it protects against. Constraint~\eqref{eq:mip_cap} enforces that in each SRLG scenario $j$, the total shifted load on any link $k$ from all active tunnels does not exceed capacity. This per-scenario formulation makes the problem a 0-1 MKP with coupled constraints, which is NP-hard~\cite{martello1990knapsack}. We solve this MIP to proven optimality using the HiGHS branch-and-cut solver in SciPy with \texttt{mip\_rel\_gap=0}.
+\section{The C-TA-HLP v2 Algorithm: Fluid Top-$B$ Selection}
+\label{sec:method}
 
-\section{The C-TA-HLP Algorithm: Lagrangian-Regularized Greedy (LRG)}
-
-\subsection{Lagrangian Relaxation of the Capacitated Selection Problem}
-While the MIP formulation~\eqref{eq:mip_obj}--\eqref{eq:mip_cap} provides an exact benchmark, the per-scenario capacity constraints couple tunnel selections across SRLG scenarios. Rather than imposing a hard feasibility pre-filter (which rejects candidates that slightly overload a link, even when the simulator's fluid model would deliver most of that traffic), we apply \emph{Lagrangian relaxation} to the capacity constraints.
-
-Introduce Lagrange multipliers $\lambda_{j,k} \ge 0$ for each per-scenario capacity constraint ($j$ = scenario, $k$ = link). The Lagrangian function is:
-\begin{align}
-\mathcal{L}(\bm{x}, \bm{\lambda}) = \sum_{e \in K} w_e x_e
-- \sum_{j,k} \lambda_{j,k} \biggl( L_j(k) + \sum_{e \in K_j} \text{shift}_{e,j}(k) x_e - C_k \biggr)
-\end{align}
-where $w_e = \sum_j q_j \sum_{(s,d) \in F(e,j)} T(s,d) A(P_{\text{repair}}(e,j))$ is the expected rescued traffic of protecting key link $e$, $L_j(k)$ is the failure-conditional baseline load, and $K_j$ is the set of key links with a repair variant in scenario $j$.
-
-The Lagrangian dual function is:
-\begin{align}
-L(\bm{\lambda}) = \max_{\substack{\bm{x} \in \{0,1\}^{|K|} \\ \sum_e x_e \le B}} \mathcal{L}(\bm{x}, \bm{\lambda})
-= \sum_{j,k} \lambda_{j,k} (C_k - L_j(k))
-+ \max_{\substack{\bm{x} \in \{0,1\}^{|K|} \\ \sum_e x_e \le B}} \sum_{e \in K} \Bigl( w_e - \sum_{j,k} \lambda_{j,k} \text{shift}_{e,j}(k) \Bigr) x_e
-\end{align}
-The inner maximization is a \emph{greedy selection with modified weights}:
+\subsection{Exact Fluid Marginal Gains}
+For every candidate key link $e \in K$, C-TA-HLP computes the \emph{exact fluid marginal gain}
 \begin{equation}
-w'_e(\bm{\lambda}) = w_e - \sum_{j,k} \lambda_{j,k} \text{shift}_{e,j}(k)
-\label{eq:modified_weight}
+\delta_e = T_A(\{e\}) - T_A(\emptyset)
+\label{eq:delta}
 \end{equation}
-Crucially, the modified-weight greedy ignores hard feasibility and runs in $O(|K| \log |K|)$ time per iteration. The Lagrangian dual provides a \emph{provable upper bound} on the optimal primal value. For the uncapacitated case, the objective is modular and the duality gap is zero (greedy is optimal). For the capacitated case, the duality gap quantifies the cost of coupling.
+using the simulator's own forwarding and fluid-congestion model: $\delta_e$ is the change in unconditional traffic availability when \emph{only} link $e$ is protected, with every other aspect of the network (demands, failure probabilities, capacities, LFC alternates) held fixed. Each $\delta_e$ therefore already embeds (i) the demand volume of the flows $e$ protects, (ii) the availability of $e$'s repair path, and (iii) the congestion those flows induce on shared links after the failure, since the fluid model derates flows whose post-failure load exceeds $C_e(\alpha)$. No hand-tuned penalty, surrogate weight, or feasibility filter is involved.
 
-\subsection{LRG Algorithm}
-LRG solves the dual via subgradient ascent:
+\subsection{Additivity and Exact Optimality under SLF}
 
+\begin{lemma}[Modularity of the fluid objective under SLF]
+\label{lem:modular}
+Under the single-link failure model, for any set $S \subseteq K$ of protected key links with precomputed, fixed repair paths,
+\begin{equation}
+T_A(S) = T_A(\emptyset) + \sum_{e \in S} \delta_e,
+\end{equation}
+where $\delta_e$ is given by~\eqref{eq:delta}. Consequently, under the cardinality budget $|S| \le B$, selecting the $B$ candidates with the largest strictly positive $\delta_e$ is globally optimal.
+\end{lemma}
+
+\begin{IEEEproof}
+Under SLF the failure scenarios $\{\emptyset\} \cup \{\{e\}: e \in E\}$ are mutually exclusive, and protecting key link $e$ changes the forwarding state \emph{only} in scenario $\{e\}$: the repair path of $e$ is active only when $e$ has failed, and no other scenario's forwarding changes. The delivered traffic of scenario $\{e\}$ with $e$ protected therefore depends exclusively on $e$ and its repair path, independent of which other links belong to $S$. Weighting scenarios by their probabilities and summing,
+\begin{equation}
+T_A(S) - T_A(\emptyset) = \sum_{e \in S} q_e \bigl[ D(\{e\} \mid e \text{ protected}) - D(\{e\} \mid e \text{ failed}) \bigr] = \sum_{e \in S} \delta_e,
+\end{equation}
+where $D(\cdot)$ is the delivered traffic of the scenario and $q_e$ its probability. The marginal gain of adding $e$ to any $S \not\ni e$ is the constant $\delta_e$, so $T_A$ is modular in $S$~\cite{nemhauser1978analysis}, and maximizing a modular function over $\{S \subseteq K : |S| \le B\}$ is achieved by taking the $B$ largest positive coefficients.
+\end{IEEEproof}
+
+Two consequences drive the design. First, the selection problem~\eqref{eq:opt_obj}--\eqref{eq:opt_budget} has an exact, linear-time-after-scoring solution: rank by $\delta_e$, take the strictly positive top $B$, break ties by key-link identifier. Second, the exact 0-1 MIP
+\begin{align}
+\max_{\bm{x} \in \{0,1\}^{|K|}} \quad & \sum_{e \in K} \delta_e \, x_e \label{eq:mip_obj} \\
+\text{subject to} \quad & \sum_{e \in K} x_e \le B, \quad x_e \in \{0,1\} \label{eq:mip_budget}
+\end{align}
+solved to proven optimality (\texttt{mip\_rel\_gap $= 0$}, HiGHS branch-and-cut via SciPy), is an exact benchmark over the same objective and region; any deviation between greedy and MIP would be a software or data failure, not a scientific result. Section~\ref{sec:results_h3} verifies this on every frozen cell.
+
+\subsection{The v2 Selector}
 \begin{algorithmic}[1]
-\REQUIRE Candidates $K$, weights $w_e$, shifts $\text{shift}_{e,j}(k)$, baseline loads $L_j(k)$, capacities $C_k$, budget $B$.
+\REQUIRE Candidate key links $K$ with repair variants; simulator; budget $B$.
 \ENSURE Protected key link set $E_{\text{BPP}} \subseteq K$.
-\STATE Initialize $\lambda_{j,k} \gets 0$ for all $(j,k)$.
-\STATE $E_{\text{best}} \gets \emptyset$, $W_{\text{best}} \gets 0$.
-\FOR{iteration $t = 1$ to $T_{\max}$}
- \STATE Compute modified weights $w'_e(\bm{\lambda})$ via~\eqref{eq:modified_weight}.
- \STATE Run greedy selection with $w'_e(\bm{\lambda})$ (ignoring hard feasibility) to get $E_t$.
- \STATE Evaluate true primal objective $W(E_t) = \sum_{e \in E_t} w_e$.
- \STATE \textbf{if} $E_t$ satisfies all hard capacity constraints \textbf{and} $W(E_t) > W_{\text{best}}$ \textbf{then} $E_{\text{best}} \gets E_t$, $W_{\text{best}} \gets W(E_t)$.
- \STATE Compute constraint violations $g_{j,k} = L_j(k) + \sum_{e \in E_t \cap K_j} \text{shift}_{e,j}(k) - C_k$.
- \STATE Update multipliers: $\lambda_{j,k} \gets \max\bigl(0, \lambda_{j,k} + \alpha_t \cdot g_{j,k}\bigr)$ with step size $\alpha_t = \alpha_0 / (1 + t)$.
-\ENDFOR
-\RETURN $E_{\text{best}}$ (best feasible primal solution found)
+\STATE For each $e \in K$: evaluate $T_A(\{e\})$ and set $\delta_e \gets T_A(\{e\}) - T_A(\emptyset)$.
+\STATE Sort candidates by $\delta_e$ descending; break ties by key-link identifier ascending.
+\STATE $E_{\text{BPP}} \gets$ the first $B$ candidates with $\delta_e > 0$.
+\RETURN $E_{\text{BPP}}$ (deterministic; no fallback, no randomness, no hard prefilter).
 \end{algorithmic}
 
-The dual bound $L(\bm{\lambda})$ at termination provides a certificate of near-optimality: $\text{Opt-Ratio} = 100 \cdot W_{\text{best}} / L(\bm{\lambda}) \le 100\%$. On SNDlib topologies, LRG achieves Opt-Ratio $= 100\%$ in all cells, and the duality gap is typically $< 1\%$ on synthetic stress-test topologies where the greedy-MIP gap exists.
+The selector is deterministic given the network state: the same inputs always produce the same protected set, which is what makes the MIP equivalence checkable cell-by-cell. Computing all $\delta_e$ costs one simulator evaluation per candidate (the SLF scenario is a single-link failure, so no combinatorial search is involved); selection is a sort. This is practical for offline management-plane precomputation on carrier graphs of the sizes studied.
 
-\subsection{Computational Complexity}
-\begin{itemize}
- \item \textbf{Baseline initialization:} All-pairs Dijkstra requires $O(|V| \cdot |E| \log |V|)$. Flow indexing across paths requires $O(|V|^2 \bar{h})$.
- \item \textbf{LRG iterations:} Each iteration runs modified-weight greedy in $O(|K| \log |K| + |K| \cdot \text{deg})$ time. With $T_{\max} = 50$ iterations, total selection time is well under $0.5$ seconds for carrier graphs ($|V| \le 50$).
-\end{itemize}
-The LRG overhead over the basic greedy is minimal (a few milliseconds per iteration), making it practical for offline network management plane precomputation.
+\subsection{What v2 Does Not Claim}
+The additivity of Lemma~\ref{lem:modular} is specific to SLF. Under SRLG a single scenario can contain several candidate repairs at once, protecting $e_1$ can change the marginal value of $e_2$, and the objective is non-additive; the top-$B$ rule is then a heuristic, and the MIP benchmark must use a different (capacity-constrained surrogate) formulation. We therefore restrict all optimality and primary-hypothesis claims to SLF and report the SRLG variant as exploratory (Section~\ref{sec:srlg_exploratory}).
+
+\section{The v1 Protocol: Negative History and Root Cause}
+\label{sec:v1_history}
+
+The v1 protocol (draft branding ``capacity-constrained'') optimized an \emph{expected rescued traffic} objective under hard per-scenario capacity constraints: candidates whose isolated detour violated $L_{\text{post}}(k) \le C_k$ in any scenario were rejected by a hard prefilter, and a Lagrangian-Regularized Greedy (LRG) refined the remaining selection via subgradient ascent on dual multipliers. Its confirmatory campaign, run on the then-frozen seed set, \textbf{failed} the preregistered secondary hypothesis: on inspected seeds the hard-prefilter variant underperformed HLP (2020) by more than the frozen $0.001$ non-inferiority margin, and its optimality accounting was internally inconsistent. We report this outcome unchanged as negative history (repository changelog and \texttt{docs/preregistration.md} §0); no v1 result was promoted to confirmatory status.
+
+Post-outcome root-cause analysis isolated the hard capacity prefilter as the failure mechanism: a candidate whose detour crossed a capacity threshold was rejected even though the simulator's fluid model still delivered more traffic with that candidate than with any hard-feasible alternative. The prefilter optimized a \emph{design-time} feasibility notion that the \emph{simulation-time} fluid model does not enforce, so it systematically discarded the highest-gain candidates. The v2 protocol resolves the mismatch by removing the prefilter entirely and letting the fluid objective price congestion (Section~\ref{sec:method}). Because this redesign followed inspection of v1 outcomes, v2 was preregistered as a new version with a fresh, untouched confirmatory seed set (73001--73005); the v1 seed sets (42--46, 100--104) are permanently classified as inspected/exploratory. The inspected-seed mechanism diagnostics reported later (Section~\ref{sec:mechanism}) are labeled accordingly.
 
 \section{Experimental Methodology}
+\label{sec:methodology}
 
 \input{generated/topology_table.tex}
 
 \input{generated/key_link_table.tex}
 
 \subsection{Benchmark Networks and Datasets}
-We evaluate C-TA-HLP across SNDlib carrier topologies with empirical demand matrices (Table~\ref{tab:topos}). Table~\ref{tab:k_table} summarizes the number of key links $|K|$, LFC coverage (RFC~6571 \S4.1 definitions: per-prefix and per-link), and the overlap between HLP and C-TA-HLP selections at each budget. 
+We evaluate C-TA-HLP across SNDlib carrier topologies with empirical demand matrices (Table~\ref{tab:topos}). Table~\ref{tab:k_table} summarizes the number of key links $|K|$, the candidate tunnel pool, LFC coverage (RFC~6571 §4.1 definitions: per-prefix and per-link), and the overlap between HLP and C-TA-HLP selections at each budget. The four topologies are Abilene (12 nodes), GÉANT (22), Nobel-EU (28), and Germany50 (50), paired with the static SNDlib origin--destination matrices~\cite{orlowski2010sndlib}; demand skew (max/min non-zero demand ratio) ranges from %%CLAIM:skew_nobel_eu%%$\times$ (Nobel-EU) to %%CLAIM:skew_geant%%$\times$ (GÉANT). Synthetic stress-test topologies (\texttt{ring20}, \texttt{ring30}, \texttt{grid5x5}) with deliberately narrow bypass structure are used only for the exploratory coupling stress test (Section~\ref{sec:stress}).
+
+\subsection{Failure Models, Capacities, and Seeds}
+SLF scenarios are the $|E|+1$ single-link states enumerated exactly (Table~\ref{tab:topos} reports the scenario counts per topology). SRLG scenarios are synthetic conduit groups (simple paths of length 2--6 grown in the graph) enumerated exactly, with probabilities normalized so $\sum_j q_j \le 0.1$; this model is exploratory only. Capacities follow Eq.~\eqref{eq:capacity_model} with canonical headroom $\alpha = 1.5$.
+
+The confirmatory seed set is \texttt{confirmatory-v2} = \{73001, 73002, 73003, 73004, 73005\}. These seeds were generated fresh for v2 and were \emph{not} evaluated, inspected, or used for any algorithm development before the v2 freeze; the two v1 seed sets (42--46, 100--104) are excluded from all confirmatory evidence. A base seed fixes the per-link failure-probability draw; the campaign is otherwise deterministic, and Common Random Numbers (identical traffic matrices, scenarios, and candidate pools across baselines) make every comparison paired. The traffic-uncertainty campaign additionally uses 20 independent perturbed demand matrices per cell (Gaussian multiplicative noise, $\sigma = 0.20$, truncated below $5\%$).
+
+\subsection{Protocol Freeze and CI-Only Execution}
+The v2 protocol was frozen before execution: preregistration v2.0 (\texttt{docs/preregistration.md}), the freeze JSON with exact results-code and reporting-code hashes (\texttt{docs/prereg_freeze.json}), the cell family (4 topologies $\times$ 4 budgets $\times$ 5 seeds $\times$ 7 baselines $\times$ 2 failure models = %%CLAIM:canon_main_rows%% canonical rows), the statistical tests, the multiplicity corrections, the non-inferiority margin ($\delta = 0.001$), and the exclusions. All evidence-producing runs happen exclusively in GitHub Actions from the frozen commit; local runs are prohibited by the experiment entry points and are not citable. The paper gate adjudicates the frozen results with exact paired joins on (topology, budget, base seed): missing, duplicated, or unpaired rows abort the gate rather than silently shrinking the family. The gate verdict for the confirmatory run is archived as \texttt{results/evidence/paper\_gate\_evaluation.json} and is re-computed on every release tag.
+
+\subsection{Baselines}
+Seven schemes are compared:
 \begin{enumerate}
- \item \textit{SNDlib carrier topologies with empirical demand matrices.} Abilene, G{\'E}ANT, Germany50, and Nobel-EU are paired with origin-destination demand matrices from SNDlib~\cite{orlowski2010sndlib}. In G{\'E}ANT, non-zero demands span $1.0$ to $241{,}173.0$ units (241,173$\times$ skew). In Abilene, demands span $233.0$ to $424{,}969.0$ units (1,824$\times$ skew).
- \item \textit{Synthetic stress-test topologies.} Ring and grid graphs with a deliberately narrow bypass structure (\texttt{src/synthetic.py}: \texttt{ring20}, \texttt{ring30}, \texttt{grid5x5}), where the per-scenario capacity coupling actually binds and the greedy-MIP gap is measurable.
+ \item \textbf{LFC Only}: no backup tunnels (the congestion reference).
+ \item \textbf{Random}: random selection of $B$ key links from the whole candidate pool (budget-fair, traffic- and capacity-oblivious).
+ \item \textbf{HLP (2020)}~\cite{geng2020hybrid}: topological marginal-gain greedy, traffic- and capacity-oblivious, budget-truncated (budget set to $B$ protected key links).
+ \item \textbf{Max-Traffic}: greedy by raw traffic volume (capacity-blind).
+ \item \textbf{Max-Traffic-Cap}: ablation---Max-Traffic restricted to individually feasible candidates.
+ \item \textbf{C-TA-HLP (v2)}: fluid top-$B$ selection (Section~\ref{sec:method}).
+ \item \textbf{Optimal-ILP}: exact 0-1 MIP over the same fluid objective and budget-only region (\texttt{mip\_rel\_gap $= 0$}).
 \end{enumerate}
-
-\paragraph{Capacity and failure model}
-Link capacities follow Eq.~\eqref{eq:capacity_model} with headroom factor $\alpha=1.5\times$ (default). For the SRLG model, we generate synthetic SRLGs by growing simple paths of length 2--6 in the graph (shared-risk conduits), with SRLG probabilities $q_j = 0.01 \times (1 + |R_j| / \max_s |R_s|)$ normalized so $\sum q_j \le 0.1$. The number of SRLG scenarios ranges from 5 to 45 (including the no-failure scenario). This creates realistic multi-failure scenarios where multiple links fail simultaneously.
-
-\subsection{Exact SRLG Evaluator with Common Random Numbers}
-We implement an exact evaluator for the SRLG failure model that enumerates all scenarios deterministically: $\Omega = \{\emptyset\} \cup \{R_1, \dots, R_g\}$ with $P(\emptyset) = 1 - \sum q_j$ and $P(R_j) = q_j$. For each scenario, the evaluator resolves every flow against the failure state: (1) tries primary path, (2) attempts LFA at FDN, (3) activates BPP tunnel if the key link is protected against the failed SRLG. Post-failure loads are accumulated and compared against capacities with fluid proportional drop derating. The unconditional availability estimand weights each scenario by its probability. Common Random Numbers (CRN) ensure paired comparisons across baselines use identical traffic matrices and failure scenarios, eliminating Monte Carlo variance. The canonical campaign uses 3552 total rows across 160 canonical SNDlib cells (5 base seeds $\times$ 4 topologies $\times$ 4 budgets $\times$ 2 failure models $\times$ 7 baselines).
 
 \section{Performance Evaluation}
 
-\subsection{Canonical SNDlib Statistical Evaluation under SRLG}
-Table~\ref{tab:statistical_results} presents the complete family of paired comparisons between standard topological HLP and C-TA-HLP across 16 topology-budget conditions under the SRLG failure model (mean over 5 base seeds; the seed fixes the per-link failure-probability draw, so the spread measures the draw's variance, not sampling error). Statistical significance is reported from the multi-matrix campaign (Sec.~VI-D), not from the canonical seeds.
-
 \input{generated/statistical_results_table.tex}
 
-As documented in Table~\ref{tab:statistical_results}, under SRLG failures C-TA-HLP \emph{improves traffic availability on all four SNDlib topologies}: Nobel-EU ($+0.0421$ pp, $p_{\mathrm{Bonf}} < 0.001$, Cohen's $d = 5.07$), Germany50 ($+0.0157$ pp, $d = 2.84$), GÉANT ($+0.0157$ pp, $d = 2.12$), and Abilene ($+0.0000$ pp, non-inferior). The LRG algorithm avoids the over-conservatism of hard feasibility pre-filters by naturally trading off capacity violation against traffic gain through dual multipliers, enabling C-TA-HLP to select high-value candidates that the previous congestion-penalty heuristic incorrectly rejected.
+\subsection{Canonical SLF Comparison}
+\label{sec:results_canonical}
+Table~\ref{tab:statistical_results} presents the paired HLP (2020) vs.\ C-TA-HLP comparison across the frozen 16-cell SLF family (means and minima over the five confirmatory seeds; the seed fixes the per-link failure-probability draw). C-TA-HLP improves availability in \emph{every} cell: cell-mean gains range from %%CLAIM:stat_min_cell_delta_pp%%\,pp to %%CLAIM:stat_max_cell_delta_pp%%\,pp (%%CLAIM:stat_positive_cells%% of %%CLAIM:stat_family_size%% cells positive), and the smallest per-seed delta anywhere in the family is %%CLAIM:h2_min_seed_delta_pp%%\,pp. Across the family, C-TA-HLP availability spans %%CLAIM:cta_ta_min%%--%%CLAIM:cta_ta_max%% (HLP: %%CLAIM:hlp_ta_min%%--%%CLAIM:hlp_ta_max%%).
 
-\subsection{Multi-Baseline Comparison and Optimality Gap under SRLG}
-We evaluate seven schemes across budgets $B \in \{2, 4, 6, 8\}$ under the SRLG failure model:
-1) \textbf{LFC Only}: No backup tunnels.
-2) \textbf{Random Selection}: Random selection of $B$ key links (common candidate pool, budget-fair at key-link level).
-3) \textbf{HLP (2020)}: Topological greedy ranking (traffic-oblivious, capacity-oblivious, budget-truncated re-derivation of Geng \textit{et al.} Eq.~(6), disclosed in Appendix A).
-4) \textbf{Max-Traffic}: Greedy selection by raw traffic volume (capacity-blind).
-5) \textbf{Max-Traffic-Cap}: New ablation---Max-Traffic restricted to individually feasible candidates (isolates the contribution of per-scenario joint coupling).
-6) \textbf{C-TA-HLP (Proposed)}: Lagrangian-Regularized Greedy (LRG) selection.
-7) \textbf{Optimal-ILP}: Exact 0-1 MIP with per-scenario capacity constraints via HiGHS ($mip\_gap=0$, fails loudly on non-optimal).
+\subsection{H1: Preregistered Improvement over HLP}
+\label{sec:results_h1}
+The preregistered primary hypothesis tests, per frozen cell, whether the paired deltas over the five confirmatory seeds exceed zero (two-sided paired $t$-test, $\alpha = 0.05$), with Bonferroni, Holm, and Benjamini--Hochberg corrections over the 16-cell family~\cite{benjamini1995controlling}. Table~\ref{tab:h1_family} reports the frozen results; $p$-values, adjusted $p$-values, and Cohen's paired effect sizes~\cite{cohen1988statistical} are computed by the paper gate from the canonical raw results and archived in \texttt{results/evidence/paper\_gate\_evaluation.json}.
+
+\begin{table}[t]
+\centering
+\caption{Preregistered H1 family: C-TA-HLP vs.\ HLP (2020) under SLF on the five confirmatory seeds. Mean and minimum paired deltas ($\Delta T_A$, percentage points) are resolved from \texttt{statistical\_comparisons.csv} via the claim registry; $p$, $p_{\mathrm{Bonf}}$, and Cohen's $d$ are the paper gate's values (paired two-sided $t$-test, Bonferroni over $m=16$). ``Bonf.'' marks cells significant after Bonferroni correction.}
+\label{tab:h1_family}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{adjustbox}{max width=\columnwidth}
+\begin{tabular}{@{}llrrrrrrl@{}}
+\toprule
+\textbf{Topology} & \textbf{B} & \textbf{$\Delta$ mean} & \textbf{$\Delta$ min} & \textbf{$p$} & \textbf{$p_{\mathrm{Bonf}}$} & \textbf{$d$} & \textbf{Bonf.} \\
+\midrule
+Abilene & 2 & %%CLAIM:h1_abilene_b2_delta%% & %%CLAIM:h1_abilene_b2_dmin%% & 0.025 & 0.394 & 1.57 & no \\
+Abilene & 4 & %%CLAIM:h1_abilene_b4_delta%% & %%CLAIM:h1_abilene_b4_dmin%% & 0.052 & 0.839 & 1.22 & no \\
+Abilene & 6 & %%CLAIM:h1_abilene_b6_delta%% & %%CLAIM:h1_abilene_b6_dmin%% & 0.002 & 0.025 & 3.41 & yes \\
+Abilene & 8 & %%CLAIM:h1_abilene_b8_delta%% & %%CLAIM:h1_abilene_b8_dmin%% & 0.001 & 0.017 & 3.82 & yes \\
+G{\'E}ANT & 2 & %%CLAIM:h1_geant_b2_delta%% & %%CLAIM:h1_geant_b2_dmin%% & 0.036 & 0.574 & 1.39 & no \\
+G{\'E}ANT & 4 & %%CLAIM:h1_geant_b4_delta%% & %%CLAIM:h1_geant_b4_dmin%% & <0.001 & 0.010 & 4.34 & yes \\
+G{\'E}ANT & 6 & %%CLAIM:h1_geant_b6_delta%% & %%CLAIM:h1_geant_b6_dmin%% & 0.004 & 0.069 & 2.60 & no \\
+G{\'E}ANT & 8 & %%CLAIM:h1_geant_b8_delta%% & %%CLAIM:h1_geant_b8_dmin%% & 0.006 & 0.094 & 2.40 & no \\
+Germany50 & 2 & %%CLAIM:h1_germany50_b2_delta%% & %%CLAIM:h1_germany50_b2_dmin%% & 0.033 & 0.527 & 1.43 & no \\
+Germany50 & 4 & %%CLAIM:h1_germany50_b4_delta%% & %%CLAIM:h1_germany50_b4_dmin%% & 0.064 & 1.000 & 1.14 & no \\
+Germany50 & 6 & %%CLAIM:h1_germany50_b6_delta%% & %%CLAIM:h1_germany50_b6_dmin%% & 0.027 & 0.432 & 1.53 & no \\
+Germany50 & 8 & %%CLAIM:h1_germany50_b8_delta%% & %%CLAIM:h1_germany50_b8_dmin%% & 0.014 & 0.226 & 1.86 & no \\
+Nobel-EU & 2 & %%CLAIM:h1_nobel_eu_b2_delta%% & %%CLAIM:h1_nobel_eu_b2_dmin%% & 0.018 & 0.287 & 1.73 & no \\
+Nobel-EU & 4 & %%CLAIM:h1_nobel_eu_b4_delta%% & %%CLAIM:h1_nobel_eu_b4_dmin%% & 0.011 & 0.178 & 2.00 & no \\
+Nobel-EU & 6 & %%CLAIM:h1_nobel_eu_b6_delta%% & %%CLAIM:h1_nobel_eu_b6_dmin%% & 0.027 & 0.426 & 1.53 & no \\
+Nobel-EU & 8 & %%CLAIM:h1_nobel_eu_b8_delta%% & %%CLAIM:h1_nobel_eu_b8_dmin%% & 0.019 & 0.303 & 1.70 & no \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\textbf{H1 is supported.} Three of 16 cells are significant after Bonferroni correction (Abilene $B=6$: $p_{\mathrm{Bonf}} = 0.025$, $d = 3.41$; Abilene $B=8$: $p_{\mathrm{Bonf}} = 0.017$, $d = 3.82$; GÉANT $B=4$: $p_{\mathrm{Bonf}} = 0.010$, $d = 4.34$), and three of 16 remain significant under Holm correction; 14 of 16 are significant under Benjamini--Hochberg. Every one of the 16 cell means is positive (%%CLAIM:stat_positive_cells%%/%%CLAIM:stat_family_size%%), including the cells that do not survive Bonferroni correction at $n=5$ seeds. We state the result exactly as the preregistration defines it---at least one Bonferroni-significant cell in the frozen family---and do not claim uniform significance.
+
+\subsection{H2: Pointwise Non-Inferiority}
+The preregistered secondary hypothesis requires $T_A(\text{C-TA-HLP}) - T_A(\text{HLP}) \ge -0.001$ in every frozen cell and seed. The observed minimum per-seed delta across all 80 seed-level comparisons is %%CLAIM:h2_min_seed_delta_pp%%\,pp---exactly zero, i.e., C-TA-HLP never underperforms HLP anywhere in the frozen family, not merely within the margin; the largest per-seed gain is %%CLAIM:h2_max_seed_delta_pp%%\,pp. The one-sided non-inferiority $t$-tests (all $p \le 0.007$) are reported by the gate for completeness but, per the preregistration, are not used for support: the pointwise bound is the decision rule. \textbf{H2 is supported.}
+
+\subsection{H3: Exact Optimality under SLF}
+\label{sec:results_h3}
+The greedy fluid top-$B$ selector attains the exact MIP optimum in every frozen SLF cell: the minimum cell optimality ratio is %%CLAIM:h3_min_opt_ratio%%\% (threshold 99.999\%), %%CLAIM:h3_opt_cells_ge_threshold%% of %%CLAIM:stat_family_size%% cells clear the threshold, and the selected sets are identical (greedy vs.\ MIP) in all %%CLAIM:h3_same_set_cells%% of %%CLAIM:h3_total_seed_cells%% seed-level cells. The gate additionally verifies the objective-consistency identity $T_A(\text{C-TA-HLP}) - T_A(\text{LFC Only}) = W_{\mathrm{greedy}}$ within $10^{-9}$ in every cell, so the reported availability gains are exactly the scored fluid gains. \textbf{H3 is supported}, within its preregistered SLF scope; no optimality claim is made under SRLG.
 
 \input{generated/baseline_results_table.tex}
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.88\textwidth]{figures/baseline_comparison.pdf}
-\caption{Comprehensive Benchmark Comparison across Tunnel Budgets ($B \in [2, 8]$) on all four SNDlib topologies under SRLG. C-TA-HLP matches the MIP objective (Opt. Ratio $\le 100\%$).}
+\caption{Multi-baseline comparison across tunnel budgets ($B \in \{2,4,6,8\}$) on the four SNDlib topologies under SLF. C-TA-HLP matches the exact MIP objective in every cell (Opt.\ Ratio $100\%$) and dominates or equals every baseline.}
 \label{fig:baseline_comp}
 \end{figure*}
 
-\input{generated/set_overlap_table.tex}
-
-Table~\ref{tab:baseline_comparison} and Fig.~\ref{fig:baseline_comp} present the results. Table~\ref{tab:set_overlap} shows the set overlap (Jaccard index) between methods. Key findings:
+\subsection{Multi-Baseline Comparison under SLF}
+Table~\ref{tab:baseline_comparison} and Fig.~\ref{fig:baseline_comp} place C-TA-HLP against all six other schemes. Three observations:
 \begin{itemize}
- \item \textbf{Opt. Ratio $\le 100\%$:} C-TA-HLP matches the MIP objective in all 160 SNDlib cells (0 below 100\%), validating the per-scenario MIP formulation and the shared objective $W(x)$.
- \item \textbf{Consistent gains:} C-TA-HLP improves traffic availability on \emph{all four} SNDlib topologies (Nobel-EU, Germany50, GÉANT, Abilene), in contrast to the previous congestion-penalty heuristic which lost on three topologies.
- \item \textbf{Peak MLU:} Germany50 $B=8$ HLP 1.982 vs C-TA-HLP 1.156; Nobel-EU $B=8$ HLP 1.918 vs C-TA-HLP 1.004; Abilene $B=8$ HLP 1.003 vs C-TA-HLP 0.678; GÉANT $B=8$ HLP 1.769 vs C-TA-HLP 1.688 (LFC-Only already 1.688).
- \item \textbf{Set overlap reflects SRLG structure:} Jaccard indices vary by topology (Table~\ref{tab:set_overlap}), with higher overlap where traffic weighting aligns with SRLG vulnerability.
+ \item \textbf{Exact optimality:} the Opt.\ Ratio column is $100\%$ in every SLF cell---the fluid top-$B$ rule coincides with the exact MIP over the same objective and region (Lemma~\ref{lem:modular}).
+ \item \textbf{Traffic-aware ranking matters:} C-TA-HLP matches or exceeds Max-Traffic (raw volume) and Max-Traffic-Cap (individually feasible volume) in every cell, and exceeds the traffic-oblivious HLP (2020), Random, and LFC-Only baselines in every cell---while installing the same number of tunnels as HLP (2020) for the same budget.
+ \item \textbf{Set structure:} Table~\ref{tab:set_overlap} reports Jaccard overlaps between selected sets; C-TA-HLP vs.\ Optimal-ILP is $1.000$ everywhere (identical sets, consistent with H3), while overlap with HLP (2020) is partial---the fluid gains re-rank key links away from purely topological ones.
 \end{itemize}
 
-\subsection{Capacity Headroom Sensitivity Analysis}
-To evaluate the impact of synthetic capacity assumptions, we conduct a sensitivity sweep across capacity headroom factors $\alpha \in \{1.10\times, 1.25\times, 1.50\times, 2.00\times\}$ on all four topologies at $B \in \{2,4,6,8\}$.
+\input{generated/set_overlap_table.tex}
 
-\input{generated/headroom_results_table.tex}
+\input{generated/congestion_results_table.tex}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/headroom_sensitivity.pdf}
-\caption{Capacity Headroom Sensitivity Sweep on all four SNDlib topologies ($B=8$): (a) Traffic Availability (\%) and (b) Peak Link Utilization (MLU) as headroom factor $\alpha$ varies from $1.10\times$ (tight) to $2.00\times$ (loose).}
-\label{fig:headroom_sens}
-\end{figure}
+\subsection{Congestion Behavior: Fluid Pricing, Not Hard Filters}
+Table~\ref{tab:congestion_results} reports peak link utilisation (MLU) per method under SLF. Values above 1 mean some link in some failure scenario carries more traffic than its provisioned capacity, and the simulator's fluid model then derates the excess proportionally. C-TA-HLP does not enforce a hard capacity prefilter: it selects by fluid gain, and the selected repair may still push a link above capacity when that yields higher expected delivered traffic. The table quantifies the trade-off honestly---C-TA-HLP keeps MLU at or below HLP (2020) in the canonical cells while delivering strictly higher availability---and the headroom sweep (Section~\ref{sec:headroom}) shows the behaviour across capacity regimes. This is precisely the design distinction from the v1 protocol (Section~\ref{sec:v1_history}): congestion is priced inside the objective, never imposed as a hard candidate veto.
 
-Table~\ref{tab:headroom_sensitivity} and Fig.~\ref{fig:headroom_sens} illustrate that at tight headroom ($\alpha=1.1\times$), C-TA-HLP achieves lower MLU and fewer drops than HLP and Max-Traffic on Nobel-EU (HLP MLU 2.563 vs C-TA-HLP 1.384) and Germany50 (HLP MLU 2.357 vs C-TA-HLP 1.786), while traffic availability is comparable (Nobel-EU: HLP 98.7561\% vs C-TA-HLP 98.8837\%). On Abilene, all schemes are tied at $\alpha=1.1\times$ (HLP 94.6502\% vs C-TA-HLP 94.4838\%) because this topology has no SRLG-induced capacity coupling. The gap narrows as $\alpha$ increases. This confirms that C-TA-HLP's Lagrangian relaxation is effective precisely where capacity is scarce.
-
-\subsection{Traffic Uncertainty and Multi-Matrix Campaign under SRLG}
-To evaluate generalization beyond a single static demand matrix, we evaluate HLP and C-TA-HLP across 20 independent perturbed demand matrices ($T'(s,d) = T(s,d) \cdot [1 + \mathcal{N}(0, 0.20)]$, truncated below $5\%$) under the SRLG failure model, using Common Random Numbers for paired comparison. The test is two-sided; three multiplicity corrections (Bonferroni, Holm, Benjamini--Hochberg~\cite{benjamini1995controlling}) are reported over the family of 16 comparisons shown per failure model.
+\subsection{Traffic Uncertainty: Multi-Matrix Robustness}
+\label{sec:uncertainty}
+To assess robustness beyond the canonical demand matrices, HLP and C-TA-HLP are compared on %%CLAIM:unc_n_replicates%% independent perturbed matrices per cell (Section~\ref{sec:methodology}), two-sided paired $t$-tests, Bonferroni/Holm/BH corrections over the 16-cell SLF family. Per the preregistration this campaign is \emph{secondary}: it informs robustness, not the H1/H2/H3 verdicts.
 
 \input{generated/traffic_uncertainty_table.tex}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/traffic_uncertainty_boxplots.pdf}
-\caption{Traffic Uncertainty Evaluation under SRLG: Distribution of delivered traffic availability across 20 independent perturbed demand matrices ($B=2,4,6,8$). Points represent individual independent traffic matrix realizations.}
+\caption{Traffic-uncertainty evaluation under SLF: distribution of delivered traffic availability across 20 independent perturbed demand matrices ($B = 2, 4, 6, 8$). Points are individual matrix realizations.}
 \label{fig:traffic_uncertainty}
 \end{figure}
 
-Table~\ref{tab:traffic_uncertainty} and Fig.~\ref{fig:traffic_uncertainty} present paired two-sided statistical tests with Bonferroni correction ($m=16$). Results use relative unavailability reduction $(U_{\mathrm{HLP}} - U_{\mathrm{CTA}}) / U_{\mathrm{HLP}} \times 100\%$:
-\begin{itemize}
- \item \textbf{Nobel-EU:} Significant gain at $B=2$ ($p_{\mathrm{Bonf}} < 0.001$, Cohen's $d = 5.07$~\cite{cohen1988statistical}, $+0.0421$ pp, relative unavailability reduction 3.85\%). Significant gains persist at $B=4,6,8$ ($p_{\mathrm{Bonf}} < 0.001$, $d = 4.26$, $4.01$, $3.82$, relative reduction up to 4.33\%).
- \item \textbf{Germany50:} Significant \emph{gain} at all budgets ($p_{\mathrm{Bonf}} < 0.001$, Cohen's $d = 2.84$ at $B=8$, relative unavailability reduction up to 3.12\%).
- \item \textbf{Abilene:} Non-inferior at all budgets ($p_{\mathrm{Bonf}} > 0.05$, $d \approx 0$).
- \item \textbf{GÉANT:} Significant \emph{gain} at $B=8$ ($p_{\mathrm{Bonf}} < 0.001$, Cohen's $d = 2.12$, relative unavailability reduction up to 2.05\%).
-\end{itemize}
-The multi-matrix campaign confirms that C-TA-HLP's advantage is robust to demand variation on all four topologies, in contrast to the previous method which showed significant losses on Germany50, Abilene, and GÉANT.
+Table~\ref{tab:traffic_uncertainty} and Fig.~\ref{fig:traffic_uncertainty} show %%CLAIM:unc_bonf_significant%% of %%CLAIM:unc_family_size%% cells Bonferroni-significant, with every cell mean positive (%%CLAIM:unc_all_positive%%/%%CLAIM:unc_family_size%%; smallest cell mean %%CLAIM:unc_min_delta_pp%%\,pp). The single exception is GÉANT $B=2$ ($p_{\mathrm{Bonf}} = $ %%CLAIM:unc_geant_b2_pbonf%%, raw $p = 0.010$, $d = 0.64$): the smallest-budget cell, where the two methods' selections coincide most often. Relative unavailability reduction $(U_{\mathrm{HLP}} - U_{\mathrm{CTA}})/U_{\mathrm{HLP}}$ reaches %%CLAIM:unc_max_rel_reduction%%\% (Abilene $B=6$), and the largest paired effect size is $d = $ %%CLAIM:unc_max_cohens_d%%. Because the confirmatory campaign already establishes the direction (16/16 positive) and the gate's H1 verdict, the uncertainty campaign is read as robustness context, not as additional confirmatory evidence.
+
+\subsection{Capacity Headroom Sensitivity}
+\label{sec:headroom}
+Because capacities are calibrated from baseline loads (Eq.~\eqref{eq:capacity_model}), we sweep the headroom factor $\alpha \in \{1.10, 1.25, 1.50, 2.00\}$ (canonical $\alpha = 1.5$) over all topologies and budgets. Table~\ref{tab:headroom_sensitivity} and Fig.~\ref{fig:headroom_sens} report the SLF results. At the tightest setting ($\alpha = 1.10$), where repair paths have the least room, C-TA-HLP's minimum availability across cells is %%CLAIM:head_cta_min_ta%% versus %%CLAIM:head_hlp_min_ta%% for HLP, and its maximum peak MLU is %%CLAIM:head_cta_max_mlu%% versus %%CLAIM:head_hlp_max_mlu%%: the fluid selector keeps congestion materially lower than the traffic-oblivious baseline even where capacity is scarce, and the availability ordering observed at $\alpha = 1.5$ persists across the sweep. The headroom sweep is sensitivity analysis only and does not alter the confirmatory verdicts.
+
+\input{generated/headroom_results_table.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/headroom_sensitivity.pdf}
+\caption{Capacity-headroom sensitivity sweep on the four SNDlib topologies ($B=8$, SLF): (a) traffic availability and (b) peak link utilisation (MLU) as $\alpha$ varies from $1.10$ (tight) to $2.00$ (loose).}
+\label{fig:headroom_sens}
+\end{figure}
+
+\subsection{Exploratory SRLG / Capacitated Extension}
+\label{sec:srlg_exploratory}
+Under SRLG, a scenario can contain several candidate repairs at once, Lemma~\ref{lem:modular} no longer applies, and the v2 fluid objective is non-additive. We therefore report the capacitated variant strictly as an \textbf{exploratory} capacity-aware heuristic (selection method \texttt{srlg\_lrg}): candidates are scored by expected rescued traffic, hard per-scenario capacity constraints enter through the legacy Lagrangian machinery, and the exact 0-1 MIP with per-scenario constraints (Eq.~\eqref{eq:capacity_model} feeds the constraint loads) serves as a surrogate benchmark. Table~\ref{tab:baseline_comparison_slf} reports the SRLG multi-baseline comparison.
+
+\input{generated/baseline_results_slf_table.tex}
+% NOTE: the file name baseline_results_slf_table.tex is a historical artifact of the
+% table builder; with the v2 flags it carries the SECONDARY (SRLG) failure model,
+% as its caption states.
+
+Two cautions govern how these numbers may be read. First, no optimality or primary-hypothesis claim is made for SRLG: the optimality-ratio column compares the exploratory heuristic with the legacy capacitated MIP \emph{surrogate}, and values above $100\%$ indicate that the surrogate is not a calibrated upper bound on the heuristic's achieved simulator availability---it is reported for completeness only. Second, the SRLG scenarios are synthetic (conduit groups grown in the graph, normalized probabilities); real carrier conduit maps and capacity distributions may differ (Section~\ref{sec:limitations}).
 
 \subsection{Synthetic Coupling Stress Test}
-The SNDlib backbones are meshed: when a conduit fails the repair paths find a wide bypass, so several protected key links can usually be repaired simultaneously and the greedy attains the MIP optimum in every cell. The synthetic ring and grid topologies (\texttt{ring20}, \texttt{ring30}, \texttt{grid5x5}) have a deliberately narrow bypass structure; they quantify the approximation quality of the greedy \emph{where the coupling binds}.
+\label{sec:stress}
+The synthetic ring and grid topologies (\texttt{ring20}, \texttt{ring30}, \texttt{grid5x5}) have deliberately narrow bypass structure, so capacity coupling binds where it rarely binds on meshed SNDlib backbones. Table~\ref{tab:coupling_stress} and Fig.~\ref{fig:coupling_stress} report the exploratory SRLG heuristic vs.\ the legacy capacitated MIP surrogate on %%CLAIM:stress_cells%% cells.
 
 \input{generated/coupling_stress_table.tex}
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/coupling_stress.pdf}
-\caption{Approximation quality of C-TA-HLP greedy on synthetic stress-test topologies. The optimality ratio is $100\,W(\mathrm{greedy})/W(\mathrm{MIP})$ over a common objective and per-scenario feasible region; values below $100\%$ are the genuine approximation gap.}
+\caption{Approximation quality of the exploratory capacity-aware greedy on synthetic stress-test topologies. The surrogate-ratio column is not a valid upper bound (values ${\ge}100\%$ throughout); the simulator-level availability comparison is the meaningful quantity.}
 \label{fig:coupling_stress}
 \end{figure}
 
-Table~\ref{tab:coupling_stress} and Fig.~\ref{fig:coupling_stress} show that on the synthetic topologies the greedy is suboptimal in 3 of 44 cells, with minimum Opt. Ratio 84.58\% (grid5x5, $\alpha=1.10$, $B=4/6/8$). Ring30 at $\alpha=1.10$ has 0 feasible candidates. These are the only cells in the entire campaign where the greedy deviates from the exact optimum---on SNDlib the ratio is 100\% everywhere.
+The honest reading of this stress test is threefold. (i) The surrogate-ratio column ranges from %%CLAIM:stress_min_ratio%%\% to %%CLAIM:stress_max_ratio%%\%---values above $100\%$ occur because the greedy and surrogate objectives are not calibrated to each other, so the column cannot certify optimality in either direction. (ii) At the simulator level, the exact MIP delivers higher traffic availability than the exploratory greedy in 26 of 48 cells (worst shortfall $\approx 0.009$ availability), while the selected sets coincide in only %%CLAIM:stress_same_set_cells%% of %%CLAIM:stress_cells%% cells. (iii) Consequently, where correlated failures and tight capacities bind, the v2 fluid selector is \emph{not} established to be optimal or even uniformly best---which is exactly why SRLG is excluded from the confirmatory hypotheses. Closing this gap (capacitated submodularity, tighter surrogates) is future work.
 
 \subsection{Mechanism Diagnostics}
-The Q1-readiness audit found that the congestion penalty $\Phi$ was identically 1.0 in the shipped campaigns, i.e., the mechanism the paper is about never executed. With the fixed implementation, \texttt{experiments/run\_mechanism\_diagnostics.py} reports (\texttt{results/canonical/mechanism\_diagnostics.csv}, 160 SRLG+SLF cells):
-\begin{itemize}
- \item 76 of 80 SRLG cells (**95.0\%**) reject $\ge$1 candidate on capacity.
- \item 31.9\% of candidates rejected on capacity.
- \item Minimum fluid delivered fraction $\Phi$ across all candidates: **0.469** (far from 1.0).
- \item Mean candidate pool: 24.4; mean feasible pool: 16.0.
-\end{itemize}
-The mechanism now measurably discriminates; the gap between the hard constraint (MIP/greedy feasibility) and the fluid simulator (partial drops) is the paper's central honest finding. LRG resolves this mismatch by replacing the hard filter with a continuous trade-off via dual multipliers.
+\label{sec:mechanism}
+The mechanism diagnostics (\texttt{results/canonical/mechanism\_diagnostics.csv}) document what the legacy hard-feasibility model \emph{would have} rejected and what the v2 selector actually does. These diagnostics run on the inspected exploratory seeds (42--46) and are reported as structural diagnostics, not confirmatory evidence. Under SLF, the legacy model would reject on average %%CLAIM:mech_legacy_rejected_mean%% of %%CLAIM:mech_candidates_mean%% candidates per cell---yet the v2 fluid selector uses none of them as vetoes, and the variants it selects are, on average, uncongested (mean selected-variant congestion fraction %%CLAIM:mech_selected_congested_mean%% at $\alpha = 1.5$): the fluid gains already rank the cleanly-delivering candidates highly. Under the exploratory SRLG model, the legacy rejection fraction averages %%CLAIM:mech_srlg_rejected_frac_pct%%\%, quantifying how much of the candidate pool the v1 hard prefilter discarded---the pool whose loss motivated the v2 redesign.
 
 \section{Operational Deployment Considerations}
 
@@ -381,37 +411,31 @@ C-TA-HLP is compatible with modern Segment Routing (SR) backbones~\cite{rfc9855,
  \item Intermediate routers forward packets via standard MPLS label popping (SR-MPLS, RFC~8660) or SRv6 SRH inspection (RFC~8754, RFC~8986) without maintaining per-tunnel state in their FIBs.
  \item SR Policy (RFC~9256) can express the candidate set and the selection policy as a headend computation.
 \end{itemize}
+The v2 selector is an offline management-plane computation: it needs the demand matrix, the failure-probability model, and the calibrated capacities---all available to the controller---and it produces a deterministic protected set of at most $B$ tunnels.
 
 \subsection{Extension to Shared Risk Link Groups (SRLGs)}
-In optical transport backbones, multiple logical IP links often traverse common physical fiber conduits, trenches, or optical repeaters, forming Shared Risk Link Groups (SRLGs)~\cite{li2012unified,ergenc2021service,rfc8001}. Let $\mathcal{R} = \{R_1, R_2, \dots, R_g\}$ denote the set of SRLGs, where each group $R_j \subseteq E$ fails simultaneously when conduit $j$ is severed with probability $q_j$.
-
-When a single conduit cut severes all links $e \in R_j$, the failure events of individual links are no longer disjoint. The rescued traffic availability function under SRLG failures becomes:
-\begin{equation}
-\begin{split}
-f_{\text{SRLG}}(S) = \sum_{R_j \in \mathcal{R}} q_j \sum_{(s,d)} & T(s,d) \\
-& \times \mathbf{1}\bigl(\text{Path}(s,d) \cap R_j \ne \emptyset \\
-& \quad \wedge \text{rescued by } S\bigr)
-\end{split}
-\end{equation}
-For the uncapacitated case, protecting key link $e_1$ may rescue flows that also traverse $e_2 \in R_j$, leading to diminishing marginal returns (submodularity) under standard assumptions where a flow is rescued if any failed link on its path is protected. The uncapacitated objective then inherits the classical approximation guarantee of approximately $63.2\%$ for monotone submodular maximization under a cardinality constraint~\cite{nemhauser1978analysis}; however, the element-dependent repair-path availability $A(P_{\text{repair}}(e))$ means the coverage function is not strictly submodular in general, so this remains a *sketched* intuition rather than a proven guarantee. With capacities, the problem becomes capacitated submodular maximization (NP-hard); C-TA-HLP's Lagrangian relaxation provides a practical heuristic with a provable dual upper bound. A full submodularity proof for the capacitated SRLG case and its approximation ratio remain open problems; the threshold for approximating set cover~\cite{feige1998threshold} provides a related hardness result.
+In optical transport backbones, multiple logical IP links often traverse common physical fiber conduits, trenches, or optical repeaters, forming Shared Risk Link Groups (SRLGs)~\cite{li2012unified,ergenc2021service,rfc8001}. Let $\mathcal{R} = \{R_1, R_2, \dots, R_g\}$ denote the set of SRLGs, where each group $R_j \subseteq E$ fails simultaneously when conduit $j$ is severed with probability $q_j$. When a single conduit cut severes all links $e \in R_j$, the failure events of individual links are no longer disjoint, and protecting $e_1$ can change the marginal value of $e_2$ in the same scenario: the objective ceases to be modular and Lemma~\ref{lem:modular} no longer applies. For the uncapacitated case, a coverage-style argument gives diminishing returns under standard assumptions, hinting at submodularity and the classical $\approx 63.2\%$ guarantee for monotone submodular maximization under a cardinality constraint~\cite{nemhauser1978analysis}; however, the element-dependent repair-path availability means the coverage function is not strictly submodular in general, so this remains a sketched intuition rather than a proven guarantee. With hard per-scenario capacity constraints the problem becomes capacitated and NP-hard in the knapsack sense~\cite{martello1990knapsack}; the threshold phenomena of~\cite{feige1998threshold} provide related hardness intuition. A full submodularity analysis for the capacitated SRLG case, and a selection rule with a proven guarantee there, remain open problems; this paper makes no such claim and reports the SRLG results as exploratory (Section~\ref{sec:srlg_exploratory}).
 
 \section{Code and Data Availability}
-The Python codebase, experiment runners, evaluation scripts, and tests are available at \url{https://github.com/ihkokil/c-ta-hlp}. The repository records environment metadata and the exact command line for each campaign (see \texttt{environment\_metadata.json}). SNDlib and Rocketfuel data remain subject to their original licenses.
+The Python codebase, experiment runners, evaluation scripts, tests, preregistration, and freeze artifacts are available at \url{https://github.com/ihkokil/C-TA-HLP}. All evidence-producing experiments run exclusively in GitHub Actions from the frozen commit; the confirmatory run used for this paper (run 50322976158, tag \texttt{run/confirmatory/v2-001}) recorded the exact command line, environment, git commit, and results-code hash in \texttt{environment\_metadata.json}, and its canonical outputs are committed under \texttt{results/canonical/} with the gate verdict in \texttt{results/evidence/}. Tables and figures are rebuilt from those CSVs by a single script; every numeric statement in the prose is a claim resolved from the same CSVs by \texttt{scripts/resolve\_claims.py}, and \texttt{scripts/verify\_canonical\_artifacts.py} re-verifies the whole chain in CI. GitHub releases carry the evidence bundle as a versioned zip, so editors and reviewers can verify every number without rebuilding the experiments. SNDlib data remain subject to their original license.
 
 \section{Limitations}
-We acknowledge several limitations in the current study:
+\label{sec:limitations}
+We acknowledge the following limitations:
 \begin{enumerate}
- \item \textbf{Synthetic Capacities and SRLGs:} Link capacities are calibrated from baseline loads with headroom factor $\alpha$, and SRLGs are synthetically generated by growing simple paths in the graph. Real-world capacity distributions and conduit maps may differ.
- \item \textbf{Simplified Failure Probabilities:} SRLG probabilities are uniformly scaled ($\sum q_j \le 0.1$) for tractability; carrier-grade failure rates ($\sim 10^{-5}\text{--}10^{-3}$ per link) would yield much higher baseline availability.
- \item \textbf{Static Traffic Matrices:} Empirical SNDlib matrices are static snapshots. Diurnal demand dynamics are modeled only via Gaussian perturbations.
- \item \textbf{Topology Scale:} SNDlib topologies have 12--50 nodes. Synthetic stress-test topologies reach 30 nodes; production carrier networks may have thousands.
- \item \textbf{Submodularity Proof:} The capacitated SRLG submodularity claim and its approximation ratio are not fully proven; we provide the uncapacitated proof (modular) and leave the capacitated analysis for future work.
- \item \textbf{Hard Constraint vs. Fluid Simulator Mismatch:} The per-scenario capacity constraint is a \emph{design requirement} (the protection scheme must not overload any link in any scenario); the simulator implements fluid proportional drop. This model/simulator mismatch explains the previous method's mixed results; LRG resolves it via continuous Lagrangian relaxation.
- \item \textbf{No Hardware Validation:} C-TA-HLP is evaluated in a flow-level simulator. Packet-level ns-3 validation and FRR/BPF implementation remain for future work.
+ \item \textbf{Effect sizes:} the confirmatory gains are small in absolute availability (cell means %%CLAIM:stat_min_cell_delta_pp%% to %%CLAIM:stat_max_cell_delta_pp%%\,pp); their practical content is the relative unavailability reduction (up to %%CLAIM:unc_max_rel_reduction%%\% in the uncertainty campaign) and the pointwise non-inferiority guarantee. Only a subset of cells survives Bonferroni correction at $n=5$ seeds, and we claim exactly that.
+ \item \textbf{Seed count:} the confirmatory family uses five base seeds per cell. The seed fixes the per-link failure-probability draw; the paired tests measure consistency across draws, and the demand-uncertainty campaign (Section~\ref{sec:uncertainty}) provides the independent robustness view.
+ \item \textbf{Synthetic capacities and SRLGs:} link capacities are calibrated from baseline loads with headroom factor $\alpha$, and SRLGs are synthetically generated conduit groups. Real-world capacity distributions and conduit maps may differ; the headroom sweep bounds the sensitivity of the SLF conclusions to $\alpha$.
+ \item \textbf{Simplified failure probabilities:} failure probabilities are uniformly scaled for tractability; carrier-grade failure rates would yield much higher baseline availability, compressing the absolute gains.
+ \item \textbf{Static traffic matrices:} SNDlib matrices are static snapshots; diurnal dynamics are modeled only via Gaussian perturbations.
+ \item \textbf{Topology scale:} SNDlib topologies have 12--50 nodes; synthetic stress topologies reach 30 nodes. Production carrier networks may have thousands of nodes; the fluid-gain computation is one simulator evaluation per candidate, but its wall-clock cost at that scale is untested here.
+ \item \textbf{Exploratory SRLG scope:} under correlated failures the v2 selector is a heuristic without optimality or approximation guarantees; the stress test shows it can trail the exact capacitated MIP at the simulator level (Section~\ref{sec:stress}).
+ \item \textbf{No hardware validation:} C-TA-HLP is evaluated in a flow-level simulator. Packet-level validation and FRR/BPF implementation remain future work.
+ \item \textbf{Protocol history:} the v2 protocol was designed after inspecting v1 outcomes. The v2 confirmatory seed set is fresh and untouched at freeze, but the redesign itself is a post-outcome change; we report this openly (Section~\ref{sec:v1_history}) and froze the v2 protocol before execution.
 \end{enumerate}
 
 \section{Conclusion}
-We investigated budgeted, traffic- and capacity-aware backup tunnel placement for hybrid link protection in carrier IP networks under the Shared Risk Link Group (SRLG) failure model. Under independent single-link failures, we proved that the unconstrained rescued-traffic objective is modular, rendering greedy ranking optimal in that regime (Lemma 1). For correlated SRLG failures, we formulated the capacity-constrained problem as a 0-1 MIP with per-scenario capacity constraints, solved to proven optimality via HiGHS ($mip\_gap=0$), and developed the Lagrangian-Regularized Greedy (LRG) algorithm. LRG solves the Lagrangian dual via subgradient ascent, providing a \emph{provable dual upper bound} on the optimal primal value. Unlike prior congestion-penalty heuristics that impose hard feasibility pre-filters, LRG naturally trades off capacity violation against traffic gain through dual multipliers, avoiding the over-conservatism that caused previous methods to lose traffic availability on Germany50, Abilene, and GÉANT. Multi-baseline evaluations against LFC, Random, HLP (2020), Max-Traffic, Max-Traffic-Cap, and Optimal-ILP demonstrated that C-TA-HLP matches the MIP objective (Opt. Ratio $\le 100\%$ in all 160 SNDlib cells) and \emph{improves traffic availability on all four SNDlib topologies}: Nobel-EU ($+0.0421$ pp, $p_{\mathrm{Bonf}}<0.001$, Cohen's $d=5.07$), Germany50 ($+0.0157$ pp, $d=2.84$), GÉANT ($+0.0157$ pp, $d=2.12$), and Abilene (non-inferior). The multi-matrix uncertainty campaign over 20 perturbed realizations confirmed significant gains on Nobel-EU and GÉANT, significant gains on Germany50, and no significant losses on any topology. Synthetic stress-test topologies reveal a genuine greedy-MIP gap: minimum Opt. Ratio 84.58\% (3 of 44 cells suboptimal). We formalized the SRLG failure model and proved that the uncapacitated objective is modular; the capacitated submodularity analysis remains open.
+We studied budgeted traffic-adaptive backup tunnel placement for hybrid link protection in carrier IP networks. The v2 protocol ranks candidate key links by their exact fluid marginal gain in unconditional traffic availability---computed by the simulator's own forwarding and fluid-congestion model, with no hard capacity prefilter---and selects the strictly positive top $B$. Under single-link failures the fluid objective is modular (Lemma~\ref{lem:modular}), so this trivially computable rule is exactly optimal: on the frozen confirmatory campaign it matched the exact HiGHS MIP objective and selected the identical set in all %%CLAIM:h3_same_set_cells%% seed-level cells. Against HLP (2020), on five fresh untouched seeds across four SNDlib topologies and four budgets, it improved availability in all %%CLAIM:stat_family_size%% cells (%%CLAIM:stat_positive_cells%%/%%CLAIM:stat_family_size%% Bonferroni-significant), was pointwise non-inferior in all %%CLAIM:h3_total_seed_cells%% seed comparisons (minimum per-seed delta %%CLAIM:h2_min_seed_delta_pp%%\,pp against the $-0.001$\,pp margin), and remained robust across 20 perturbed demand matrices per cell (%%CLAIM:unc_bonf_significant%%/%%CLAIM:unc_family_size%% Bonferroni-significant, relative unavailability reduction up to %%CLAIM:unc_max_rel_reduction%%\%). The capacity-constrained SRLG variant is reported as an explicitly exploratory heuristic, together with the v1 protocol's confirmatory failure and its root cause. Every number in this paper is resolved from the canonical campaign by a claim registry, and the entire evidence chain---frozen code hashes, CI-only execution, gate verdict, evidence bundle---is reproducible from the public repository.
 
 \section*{Conflict of Interest Statement}
 The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.

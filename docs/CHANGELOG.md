@@ -54,3 +54,56 @@ artifacts or untracked snapshots as run evidence.
   replaced by `test_no_ci_results_branch_publishing`, which guards the
   workflow against reintroducing branch publishing or write permissions.
   Current suite: 126 passed, 1 skipped.
+- (Superseded later the same day: the `create-release` job below legitimately
+  requires `contents: write` for attaching the evidence bundle to the GitHub
+  Release; the guard test now allows exactly that one job.)
+
+## Maintenance — 2026-12-18 (v2 evidence promotion and release pipeline)
+
+- **v2 confirmatory evidence promoted.** The outputs of GitHub Actions run
+  `50322976158` (tag `run/confirmatory/v2-001`, commit `7d68de5`, seeds
+  73001–73005, results-code hash `a6a1edc1…` matching the freeze) were copied
+  byte-for-byte from the run artifacts into `results/canonical/`, replacing the
+  v1 capacity-aware evidence, which remains in the Git history as negative
+  history. The paper-gate verdict and a provenance record were added under
+  `results/evidence/` (`paper_gate_evaluation.json`, `PROVENANCE.md`). Gate
+  outcome: H1 supported (3/16 Bonferroni-significant cells, 16/16 positive),
+  H2 supported (minimum per-seed delta exactly 0.0 vs. the −0.001 margin),
+  H3 supported (80/80 cells at exact MIP optimality, identical selected sets).
+- **Manuscript rewritten for v2.** `submission/C_TA_HLP_Manuscript/bare_jrnl.tex`
+  and `claims.json` (72 claims) now present the fluid-objective protocol:
+  SLF-primary hypotheses, exact optimality, pointwise non-inferiority, the v1
+  negative history, and the exploratory SRLG scope. Tables/figures were
+  regenerated with `--protocol v2 --failure-model SLF --secondary-failure-model
+  SRLG`, claims resolved, and the verifier passes with the matching flags.
+  The resolved manuscript and `claim_values.json` are committed build
+  artifacts. `tests/test_manuscript_evidence_binding.py` binds the prose
+  literals that claims cannot express (gate p-values/effect sizes, stress-test
+  counts, verdict phrases) to the committed gate JSON and canonical CSVs, and
+  enforces the marker/claim bijection.
+- **Release pipeline replaces branch publishing.** New `create-release` job on
+  `release/**` tags builds `C-TA-HLP-<tag>-evidence.zip` via
+  `scripts/build_release_bundle.py` (canonical results + evidence + protocol +
+  `RELEASE_MANIFEST.json` with per-file SHA-256 and code hashes) and attaches
+  it to the GitHub Release; `scripts/write_release_notes.py` renders the notes
+  from the committed gate verdict. `manuscript-build` now builds the v2
+  manuscript package from the current submission source, and
+  `red-team-review` runs the verifier with the v2 flags and uploads its log.
+- **Fast tier re-based on v2.** The archived v1 table-reproduction and
+  archived-claims steps were replaced by: rebuild v2 tables/figures from
+  `results/canonical/` and compare byte-for-byte with the tracked submission
+  artifacts, and resolve the submission manuscript's claims strictly.
+- **Verifier ratio-bound scoping (post-freeze reporting change).** The
+  `≤ 100.01%` optimality-ratio bound in `scripts/verify_canonical_artifacts.py`
+  now applies to SLF rows only; the exploratory SRLG heuristic-vs-surrogate
+  ratio is unbounded by construction (observed up to 553.7% in the v2 data)
+  and carries no claim. This changes the reporting-code hash from
+  `ccfcc4102445dfbc62e42bd922ba81a9fd07fb3c50b2c3960b7a80dd6b943727` (frozen
+  at the confirmatory run) to `c1525aedfa37f6626499297d025dcdc89f82d5f21bffb24dda9cc6bc0a68e98e`.
+  The results-code hash is unchanged (`a6a1edc1…`), so the confirmatory
+  provenance and the paper gate remain valid; the freeze keeps the historical
+  v2-run hashes.
+- **Housekeeping.** The stale tracked `index.jsonl` (an artifact of the
+  removed branch-publish design) was deleted; `ci-run-results/` (downloaded
+  CI artifact bundles) is gitignored local scratch. Test suite: 137 passed,
+  1 skipped.

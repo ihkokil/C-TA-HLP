@@ -1,6 +1,6 @@
 \begin{table*}[t]
 \centering
-\caption{Peak link utilisation (MLU) per method under the SRLG failure model, averaged over the canonical base seeds. A value above $1$ means that some link of some failure scenario carries more traffic than its provisioned capacity, so the simulator's fluid congestion model drops the excess. The capacity-constrained methods (C-TA-HLP, Optimal-ILP and Max-Traffic-Cap) may only install repairs that keep every scenario below capacity; the traffic-oblivious and capacity-blind methods may not. The LFC-Only row is the congestion that the network suffers with no repair tunnel at all, and is the reference for how much congestion the protection itself removes.}
+\caption{Peak link utilisation (MLU) per method under the SLF failure model, averaged over the canonical base seeds. A value above $1$ means that some link of some failure scenario carries more traffic than its provisioned capacity, so the simulator's fluid congestion model drops the excess. C-TA-HLP v2 does **not** enforce a hard capacity prefilter: the fluid objective prices the congestion induced by a repair path, so a selected repair may still push a link above its provisioned capacity and the simulator's fluid model then drops the excess proportionally. The LFC-Only row is the congestion that the network suffers with no repair tunnel at all, and is the reference for how much congestion the protection itself removes.}
 \label{tab:congestion_results}
 \footnotesize
 \setlength{\tabcolsep}{3.0pt}
@@ -10,22 +10,22 @@
 \textbf{Topology} & \textbf{B} &
 \shortstack{\textbf{LFC Only}\\\textbf{MLU}} & \shortstack{\textbf{Random}\\\textbf{MLU}} & \shortstack{\textbf{HLP (2020)}\\\textbf{MLU}} & \shortstack{\textbf{Max-Traffic}\\\textbf{MLU}} & \shortstack{\textbf{Max-Traff. Cap}\\\textbf{MLU}} & \shortstack{\textbf{C-TA-HLP (Ours)}\\\textbf{MLU}} & \shortstack{\textbf{Optimal-ILP}\\\textbf{MLU}} \\
 \midrule
-Abilene & 2 & 0.667 & 0.777 & 0.777 & 1.003 & 0.678 & 0.678 & 0.678 \\
-Abilene & 4 & 0.667 & 1.003 & 1.003 & 1.003 & 0.678 & 0.678 & 0.678 \\
-Abilene & 6 & 0.667 & 1.003 & 1.003 & 1.003 & 0.678 & 0.678 & 0.678 \\
-Abilene & 8 & 0.667 & 1.003 & 1.003 & 1.003 & 0.678 & 0.678 & 0.678 \\
-G{\'E}ANT & 2 & 1.688 & 1.707 & 1.747 & 1.731 & 1.688 & 1.688 & 1.688 \\
-G{\'E}ANT & 4 & 1.688 & 1.723 & 1.747 & 1.767 & 1.688 & 1.688 & 1.688 \\
-G{\'E}ANT & 6 & 1.688 & 1.749 & 1.747 & 1.769 & 1.688 & 1.688 & 1.688 \\
-G{\'E}ANT & 8 & 1.688 & 1.731 & 1.769 & 1.769 & 1.688 & 1.688 & 1.688 \\
-Germany50 & 2 & 1.149 & 1.149 & 1.959 & 1.942 & 1.156 & 1.156 & 1.156 \\
-Germany50 & 4 & 1.149 & 1.354 & 1.959 & 1.982 & 1.156 & 1.156 & 1.156 \\
-Germany50 & 6 & 1.149 & 1.342 & 1.959 & 1.982 & 1.156 & 1.156 & 1.156 \\
-Germany50 & 8 & 1.149 & 1.421 & 1.982 & 2.063 & 1.156 & 1.156 & 1.156 \\
-Nobel-EU & 2 & 0.986 & 1.214 & 1.770 & 1.895 & 1.003 & 1.003 & 1.003 \\
-Nobel-EU & 4 & 0.986 & 1.312 & 1.917 & 1.895 & 1.033 & 1.003 & 1.003 \\
-Nobel-EU & 6 & 0.986 & 1.390 & 1.917 & 1.895 & 1.046 & 1.003 & 1.003 \\
-Nobel-EU & 8 & 0.986 & 1.452 & 1.918 & 1.917 & 1.047 & 1.004 & 1.004 \\
+Abilene & 2 & 1.335 & 1.335 & 1.366 & 1.507 & 1.335 & 1.352 & 1.352 \\
+Abilene & 4 & 1.335 & 1.361 & 1.654 & 1.792 & 1.335 & 1.361 & 1.361 \\
+Abilene & 6 & 1.335 & 2.068 & 2.068 & 2.068 & 1.335 & 1.369 & 1.369 \\
+Abilene & 8 & 1.335 & 2.068 & 2.068 & 2.068 & 1.335 & 1.378 & 1.378 \\
+G{\'E}ANT & 2 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 \\
+G{\'E}ANT & 4 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 \\
+G{\'E}ANT & 6 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 \\
+G{\'E}ANT & 8 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 & 1.552 \\
+Germany50 & 2 & 1.310 & 1.310 & 1.555 & 1.645 & 1.310 & 1.411 & 1.411 \\
+Germany50 & 4 & 1.310 & 1.607 & 1.809 & 1.654 & 1.310 & 1.514 & 1.514 \\
+Germany50 & 6 & 1.310 & 1.607 & 2.061 & 1.868 & 1.310 & 1.565 & 1.565 \\
+Germany50 & 8 & 1.310 & 1.564 & 2.266 & 1.906 & 1.310 & 1.565 & 1.565 \\
+Nobel-EU & 2 & 1.015 & 1.231 & 1.817 & 1.817 & 1.015 & 1.080 & 1.080 \\
+Nobel-EU & 4 & 1.015 & 1.825 & 1.945 & 1.945 & 1.015 & 1.312 & 1.312 \\
+Nobel-EU & 6 & 1.015 & 1.052 & 1.945 & 1.945 & 1.015 & 1.383 & 1.383 \\
+Nobel-EU & 8 & 1.015 & 1.270 & 1.945 & 1.945 & 1.015 & 1.532 & 1.532 \\
 \bottomrule
 \end{tabular}
 \end{adjustbox}

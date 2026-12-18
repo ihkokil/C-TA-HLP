@@ -1,19 +1,22 @@
 {
-  "command_line": "experiments/run_canonical_campaign.py --out-dir results/canonical",
+  "results_code_hash": "a6a1edc110625977b37d14bec51c066750c4e31c3afbeed6337d6beec7e9180e",
+  "command_line": "/home/runner/work/C-TA-HLP/C-TA-HLP/experiments/run_canonical_campaign.py --seed-set confirmatory-v2 --out-dir results/canonical",
   "argv": [
-    "experiments/run_canonical_campaign.py",
+    "/home/runner/work/C-TA-HLP/C-TA-HLP/experiments/run_canonical_campaign.py",
+    "--seed-set",
+    "confirmatory-v2",
     "--out-dir",
     "results/canonical"
   ],
-  "python_version": "3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
-  "platform": "Windows-11-10.0.26200-SP0",
-  "machine": "AMD64",
-  "processor": "Intel64 Family 6 Model 94 Stepping 3, GenuineIntel",
-  "numpy_version": "2.5.3",
-  "pandas_version": "3.0.6",
+  "python_version": "3.14.10 (main, Oct 26 2026, 14:19:15) [GCC 13.3.0]",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "processor": "x86_64",
+  "numpy_version": "2.5.5",
+  "pandas_version": "3.1.2",
   "scipy_version": "1.18.1",
-  "git_commit": "18018f086a2708d070ca475cb5429c787d2de4c0",
-  "elapsed_seconds": 979.1114430427551,
+  "git_commit": "7d68de5466666622fc141cc3374de665020f91f7",
+  "elapsed_seconds": 1144.9478051662445,
   "seeds": {
     "seed": 42,
     "crn_seed": 12345,
@@ -56,6 +59,14 @@
     "dataset": "sndlib",
     "estimands": [
       "unconditional"
+    ],
+    "seed_set_id": "confirmatory-v2",
+    "seed_set_seeds": [
+      73001,
+      73002,
+      73003,
+      73004,
+      73005
     ]
   }
 }

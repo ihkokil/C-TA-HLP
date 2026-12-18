@@ -39,7 +39,8 @@ def test_reproduce_smoke():
 def test_no_ci_results_branch_publishing():
     """The workflow must not publish results to a git branch.
 
-    Run evidence lives in Actions artifacts and the Actions UI only.
+    Run evidence lives in Actions artifacts, the Actions UI, and the GitHub
+    Release bundle attached by the create-release job on release/** tags.
     The former ci-results branch publishing was removed as redundant
     (2026-12-18); this test guards against its reintroduction.
     """
@@ -48,7 +49,12 @@ def test_no_ci_results_branch_publishing():
         text = fh.read()
     assert "ci-results" not in text, "workflow must not reference the ci-results branch"
     assert "publish_ci_status" not in text, "publisher script reference must stay removed"
-    assert "contents: write" not in text, "workflow must not grant write permissions"
+    # The only write permission may be the create-release job's, which needs
+    # it to attach the evidence bundle to the GitHub Release.
+    assert text.count("contents: write") == 1, (
+        "workflow must grant contents:write only to the create-release job"
+    )
+    assert "create-release:" in text, "release bundle job must exist"
 
 
 def test_fast_tier_timeout():
