@@ -98,6 +98,15 @@ artifacts or untracked snapshots as run evidence.
   the output directory's prior contents, so it is not reproducible across
   machines; the `.tex` comparison and the verifier's `raw_results_sha256`
   check are the provenance gates.
+- **Locked-environment artifact rebuild.** The fast tier exposed that
+  `generated/claim_values.json` had been generated with the authoring
+  machine's pandas 3.0.6/numpy 2.5.3 instead of the locked 3.1.2/2.5.5:
+  last-ulp float reprs differ between those versions (e.g.,
+  `0.19656553699574` vs `0.19656553699574528`). The artifact was
+  regenerated in a venv built from `requirements.lock` (matching the CI
+  environment), the submission zip rebuilt, and the convention documented
+  in `AGENTS.md`. The resolved manuscript tex is format-stable and was
+  byte-identical in both environments.
 - **Verifier ratio-bound scoping (post-freeze reporting change).** The
   `≤ 100.01%` optimality-ratio bound in `scripts/verify_canonical_artifacts.py`
   now applies to SLF rows only; the exploratory SRLG heuristic-vs-surrogate

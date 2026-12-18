@@ -50,6 +50,7 @@ p-values, effect sizes, stress-test counts) to the committed gate JSON and CSVs.
 
 ## Git Hygiene
 - `submission/` is **tracked** in this repository (despite older notes calling it ignored); treat generated tables/figures/resolved tex as build artifacts that must be regenerated from canonical results, not hand-edited.
+- **Locked-environment builds:** artifacts that store raw floats (`generated/claim_values.json`) must be generated with the locked dependency versions (a venv installed from `requirements.lock`), not the authoring machine's site-packages. A pandas/numpy version drift (e.g., 3.0.6 vs locked 3.1.2) changes last-ulp float reprs and breaks the fast tier's byte comparison. The resolved `.tex` and tables are format-stable and unaffected.
 - `.gitattributes` enforces LF line endings.
 - `results/canonical/` and `results/evidence/` are tracked; old result directories are removed.
 - `ci-run-results/` is local scratch for downloaded CI artifacts and is gitignored; promoted content goes to `results/canonical/` and `results/evidence/` through the documented promotion flow.
